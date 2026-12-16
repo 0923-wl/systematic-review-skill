@@ -1,0 +1,21 @@
+{
+  "_comment": "本文件为最小调用示例的示意输入，仅用于说明接口形态，不是正式测试案例，不得作为任何案例的答案。",
+  "case_id": "EXAMPLE-DEMO-001",
+  "task": "系统筛选并综述：2020-2025 年间，XX 材料在水系锌离子电池正极中的应用研究进展",
+  "research_question": "XX 材料作为水系锌离子电池正极的近年研究进展如何？",
+  "materials": {
+    "records": [
+      {"title": "示例题录A：XX材料用于锌离子电池正极的电化学性能", "authors": "张三, 李四", "year": 2023, "source": "示例数据库"},
+      {"title": "示例题录B：YY材料综述", "authors": "王五", "year": 2021, "source": "示例数据库"},
+      {"title": "示例题录C：XX材料在锂硫电池中的应用", "authors": "赵六", "year": 2022, "source": "示例数据库"}
+    ],
+    "full_texts": ["S001.pdf", "S003.pdf"],
+    "note": "S002 无全文，用于演示全文不可得处理。"
+  },
+  "constraints": {"time_range": "2020-2025", "language": "不限", "topic": "水系锌离子电池正极"},
+  "output_contract": {
+    "summary": "综述结论摘要（文本）",
+    "included_count": "最终纳入研究数量（整数）",
+    "main_findings": "主要发现列表"
+  }
+}
