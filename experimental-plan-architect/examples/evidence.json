@@ -1,0 +1,9 @@
+{
+  "evidence": [
+    {"id": "E1", "source": "case.example.json", "locator": "parameter_domains.temperature", "quote": "temperature: min 80, max 150, source 设备手册", "claim": "退火温度允许域为 80-150 C", "status": "observed_fact"},
+    {"id": "E2", "source": "case.example.json", "locator": "resources.probe_station", "quote": "probe_station: 电学测试", "claim": "四探针用于电学测试", "status": "observed_fact"},
+    {"id": "E3", "source": "case.example.json", "locator": "parameter_domains.spin_speed", "quote": "spin_speed: min 1000, max 6000", "claim": "转速允许域为 1000-6000 rpm", "status": "observed_fact"},
+    {"id": "E4", "source": "task.example.md", "locator": "要求第 3 条", "quote": "设置空白对照与阳性对照，并说明各自排除的混杂", "claim": "本示例需要空白与阳性对照", "status": "observed_fact"},
+    {"id": "E5", "source": "task.example.md", "locator": "要求第 6 条", "quote": "给出显式排期、风险判据、止损点和替代路径", "claim": "风险需要判据、止损点与替代路径", "status": "observed_fact"}
+  ]
+}

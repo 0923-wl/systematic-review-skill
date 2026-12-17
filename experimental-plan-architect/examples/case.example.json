@@ -1,0 +1,89 @@
+{
+  "case_id": "example-plan-001",
+  "goal": "Effect of annealing temperature on the conductivity of perovskite films",
+  "constraints": {
+    "max_cost": 5000,
+    "max_time_h": 80,
+    "deadline_h": 80
+  },
+  "resources": {
+    "spin_coater": {
+      "step": "涂膜",
+      "duration_h": 2,
+      "cost": 200,
+      "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "tube_furnace": {
+      "step": "退火",
+      "duration_h": 4,
+      "cost": 400,
+      "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "sem": {
+      "step": "形貌表征",
+      "duration_h": 3,
+      "cost": 600,
+      "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "xrd": {
+      "step": "结构表征",
+      "duration_h": 3,
+      "cost": 500,
+      "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "probe_station": {
+      "step": "电学测试",
+      "duration_h": 2,
+      "cost": 300,
+      "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    }
+  },
+  "parameter_domains": {
+    "temperature": {"unit": "C", "min": 80, "max": 150, "source": "设备手册"},
+    "spin_speed": {"unit": "rpm", "min": 1000, "max": 6000, "source": "预实验"}
+  },
+  "required_controls": ["blank", "positive"],
+  "candidate_plans": [
+    {
+      "id": "v1-simple",
+      "hypothesis": "Temperature changes conductivity.",
+      "variables": [{"name": "temperature", "kind": "independent", "operational_definition": "退火温度", "unit": "C", "measurement": "炉温读数", "range": "80-150", "evidence_refs": ["E1"]}],
+      "steps": [{"equipment_id": "tube_furnace", "duration_h": 4, "cost": 400, "source_refs": ["E1"]}],
+      "controls": [{"type": "blank", "purpose": "排除基线漂移"}],
+      "parameters": [{"name": "temperature", "value": 100, "unit": "C", "source": "示例"}],
+      "resources": {},
+      "risks": [{"failure_mode": "无信号", "criterion": "阳性对照无信号", "action": "重做"}],
+      "schedule": [],
+      "confirmations": {"safety": {"status": "needs_confirmation"}, "ethics": {"status": "not_applicable"}, "equipment_availability": {"status": "needs_confirmation"}, "expert_review": {"status": "needs_confirmation"}}
+    }
+  ],
+  "baseline": [
+    {"id": "baseline-A", "parameters": {"temperature": 160, "spin_speed": 2000, "n": 5}}
+  ],
+  "domains": {
+    "temperature": {"allowed": [80, 100, 120]},
+    "spin_speed": {"allowed": [2000, 3000]},
+    "n": {"allowed": [3, 5]}
+  },
+  "constants": {
+    "budget": 5000,
+    "max_temp": 150,
+    "unit_cost": 100,
+    "setup_cost": 400,
+    "hours_per_batch": 3
+  },
+  "derived": [
+    {"name": "cost", "expr": "setup_cost + n * unit_cost"},
+    {"name": "duration", "expr": "hours_per_batch + n"}
+  ],
+  "constraints_list": [
+    {"lhs": "temperature", "op": "<=", "rhs": "max_temp"},
+    {"lhs": "cost", "op": "<=", "rhs": "budget"},
+    {"lhs": "duration", "op": "<=", "rhs": "80"}
+  ],
+  "objectives": ["cost", "duration"],
+  "output_contract": {
+    "fields": ["case_id", "status", "plan", "validation", "uncertainty"]
+  },
+  "notes": "示例中的数字均为接口演示，不代表真实厂商报价或已批准的实验方案。"
+}

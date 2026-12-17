@@ -1,0 +1,57 @@
+{
+  "case_id": "example-plan-001",
+  "goal": "Effect of annealing temperature on the conductivity of perovskite films",
+  "hypothesis": "在 80-150 C 范围内提高退火温度会改变钙钛矿薄膜电导率；若温度效应存在，剂量梯度组的电导率应呈单调趋势，而空白组不随处理时间变化。",
+  "variables": [
+    {"name": "temperature", "kind": "independent", "operational_definition": "管式炉退火设定温度，稳定后保持", "unit": "C", "measurement": "炉温控制器读数", "range": "80-150 C", "evidence_refs": ["E1"]},
+    {"name": "conductivity", "kind": "dependent", "operational_definition": "四探针测得的薄膜电导率", "unit": "S/cm", "measurement": "probe_station 四探针", "range": "仪器量程内", "evidence_refs": ["E2"]}
+  ],
+  "steps": [
+    {"index": 0, "name": "涂膜", "equipment_id": "spin_coater", "duration_h": 2, "cost": 200, "reagents": ["钙钛矿前驱液"], "parameters": {"spin_speed": 3000}, "source_refs": ["E3"]},
+    {"index": 1, "name": "退火", "equipment_id": "tube_furnace", "duration_h": 4, "cost": 400, "reagents": [], "parameters": {"temperature": 100}, "source_refs": ["E1"]},
+    {"index": 2, "name": "形貌表征", "equipment_id": "sem", "duration_h": 3, "cost": 600, "reagents": [], "parameters": {}, "source_refs": ["E2"]},
+    {"index": 3, "name": "结构表征", "equipment_id": "xrd", "duration_h": 3, "cost": 500, "reagents": [], "parameters": {}, "source_refs": ["E2"]},
+    {"index": 4, "name": "电学测试", "equipment_id": "probe_station", "duration_h": 2, "cost": 2000, "reagents": [], "parameters": {}, "source_refs": ["E2"]}
+  ],
+  "controls": [
+    {"type": "blank", "purpose": "排除未退火样品和基线漂移造成的假阳性", "level_or_dose": "不退火", "evidence_refs": ["E4"]},
+    {"type": "positive", "purpose": "排除检测体系无响应造成的假阴性", "level_or_dose": "案例约定的参考条件", "evidence_refs": ["E4"]}
+  ],
+  "parameters": [
+    {"name": "temperature", "value": 100, "unit": "C", "min": 80, "max": 150, "source": "case.example.json", "basis": "案例设备合同", "evidence_refs": ["E1"]},
+    {"name": "spin_speed", "value": 3000, "unit": "rpm", "min": 1000, "max": 6000, "source": "case.example.json", "basis": "预实验", "evidence_refs": ["E3"]}
+  ],
+  "resources": {
+    "spin_coater": {"id": "spin_coater", "step": "涂膜"},
+    "tube_furnace": {"id": "tube_furnace", "step": "退火"},
+    "sem": {"id": "sem", "step": "形貌表征"},
+    "xrd": {"id": "xrd", "step": "结构表征"},
+    "probe_station": {"id": "probe_station", "step": "电学测试"}
+  },
+  "schedule": [
+    {"task_id": "T0", "resource_id": "spin_coater", "start_h": 0, "end_h": 2},
+    {"task_id": "T1", "resource_id": "tube_furnace", "start_h": 2, "end_h": 6, "depends_on": ["T0"]},
+    {"task_id": "T2", "resource_id": "sem", "start_h": 6, "end_h": 9, "depends_on": ["T1"]},
+    {"task_id": "T3", "resource_id": "xrd", "start_h": 6, "end_h": 9, "depends_on": ["T1"]},
+    {"task_id": "T4", "resource_id": "probe_station", "start_h": 9, "end_h": 11, "depends_on": ["T2", "T3"]}
+  ],
+  "risks": [
+    {"failure_mode": "污染", "criterion": "空白组出现异常电导率", "action": "废弃该批并回溯耗材", "stop_loss": "停止该批后续测试", "alternative": "重配前驱液并重做空白", "evidence_refs": ["E5"]},
+    {"failure_mode": "无信号", "criterion": "阳性对照无信号", "action": "检查仪器状态与试剂有效期", "stop_loss": "暂停样品测试", "alternative": "更换探针并重测阳性对照", "evidence_refs": ["E5"]}
+  ],
+  "sources": [],
+  "confirmations": {
+    "safety": {"status": "needs_confirmation", "owner": "PI"},
+    "ethics": {"status": "not_applicable", "reason": "示例不涉及人类或动物样本"},
+    "equipment_availability": {"status": "needs_confirmation", "owner": "平台"},
+    "expert_review": {"status": "needs_confirmation", "owner": "材料领域专家"}
+  },
+  "assumptions": [
+    "资源与价格来自示例合同，不代表真实厂商报价。",
+    "时间估算不含排队和等待。",
+    "未进行安全与伦理审批。"
+  ],
+  "changes": [
+    {"field": "temperature", "from": 160, "to": 100, "reason": "基线温度超出设备合同有限域，按案例允许域修订", "impact_on_scope": "结论仅适用于 80-150 C 范围内的退火效应"}
+  ]
+}
