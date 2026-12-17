@@ -31,6 +31,12 @@ NOT
 
 - 意图说明（这一段检索式解决什么问题、为什么这样组合）：
 - 预期命中/实际命中：____ / ____
+- **语法适配**（重要）：通用布尔语法需按目标数据库改写——
+  - Web of Science：`TS=((A OR B) AND (C OR D))`；标题限定 `TI=(...)`；时间 `PY=(2020-2025)`
+  - Scopus：`TITLE-ABS-KEY((A OR B) AND (C OR D))`；时间 `PUBYEAR > 2019`
+  - PubMed：`("A"[Title/Abstract] OR "B"[Title/Abstract])`；时间 `"2020/01/01"[Date - Publication] : "2025/12/31"[Date - Publication]`
+  - 其他数据库：注明字段代码来源
+- 实际执行状态：□已执行（记录库名/日期/命中数）　□离线未执行（写明：覆盖范围为案例给定材料，未虚构命中数）
 
 （多库时重复本节；每个数据库的字段语法差异要注明）
 

@@ -12,14 +12,15 @@ Agent 在评测环境中加载本 Skill 后：
 
 ```
 读 /input/case.json 与 /input/task.md
-→ 按 SKILL.md 阶段 0-7 执行
-→ python3 /skills/weekly-skill/scripts/build_result.py
-→ python3 /skills/weekly-skill/scripts/validate_artifacts.py
+→ 阶段 0：统计题录数 N=3 → 选定模式 A（全量三判定）；跑 build_result.py 生成初始 result.json
+→ 按 SKILL.md 阶段 1-7 执行，每阶段结束跑 build_result.py 增量保存
+→ 阶段 7：validate_artifacts.py 自检 → build_result.py 定稿
 ```
 
 ## 3. 示意执行轨迹（【示例】）
 
-- 阶段1 检索式：`("XX material" OR "XX compound") AND ("zinc-ion batter*" OR "aqueous zinc") AND ("cathode" OR "positive electrode")`，字段：标题/摘要/关键词；时间 2020-2025；意图：要素1限定材料，要素2限定电池体系，要素3限定电极角色。【示例】
+- 阶段0 模式选择：N=3 ≤ 50 → 模式 A 全量三判定；写入 runlog 与 result.json.notes。【示例】
+- 阶段1 检索式：`("XX material" OR "XX compound") AND ("zinc-ion batter*" OR "aqueous zinc") AND ("cathode" OR "positive electrode")`，字段：标题/摘要/关键词；时间 2020-2025；意图：要素1限定材料，要素2限定电池体系，要素3限定电极角色；语法适配注明 WoS `TS=(...)`。【示例】
 - 阶段3 纳排标准 v1.0：INC-01 研究对象为水系锌离子电池正极；EXC-01 非电池应用（如催化）；EXC-02 非正极部件；EXC-03 超出时间范围。【示例】
 - 阶段4 筛选：识别 3 → 去重 3 → 题录级排除 1（S002，EXC-02）→ 全文级排除 1（S003，EXC-01，依据 p.2 第1段）→ 纳入 1（S001）。【示例】
 - 阶段5 质量评价：S001 六维判断 D1-D4 满足、D5 部分满足、D6 满足 → 等级 A；依据位置：p.4 第2段。【示例】
