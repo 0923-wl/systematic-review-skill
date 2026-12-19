@@ -1,7 +1,19 @@
 {
   "case_id": "<from case.json>",
-  "status": "partial",
+  "status": "complete",
   "valid": true,
+  "result": {
+    "summary": "<从真实数据得到的五段结论摘要>",
+    "status": "complete",
+    "trend": [],
+    "anomaly_points": [],
+    "possible_causes": [],
+    "verification_steps": [],
+    "followup_experiments": [],
+    "six_elements": {},
+    "data_quality": {"missing_values": [], "unit_conflict": [], "insufficient_replicates": [], "control_missing": false, "saturation_or_range": [], "conflicts": []},
+    "thresholds": {"source": "default_rule", "mad_z": 3.5, "iqr_k": 1.5, "provided": []}
+  },
   "interpretation": {
     "trend": [
       {
@@ -47,6 +59,10 @@
     ]
   },
   "five_segments": "<same object as interpretation; duplicate for compatibility>",
+  "data_quality": "<six exception flags, same as result.data_quality>",
+  "thresholds": "<threshold source and values>",
+  "innovation_evidence": "<anomaly dimension binding, robust dual threshold, cause ranking, executable checklist, exception awareness, coverage>",
+  "group_comparisons": "<paired comparisons when two grouping dimensions exist; otherwise []>",
   "evidence": [{"source": "/input/...", "locator": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>"}, "claim": "<主张>", "kind": "primary_data", "version": "as-provided"}],
   "sources": "<same array as evidence>",
   "six_elements": {

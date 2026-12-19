@@ -8,11 +8,17 @@
 |-|-|-|
 | `case_id_match` | 结果 case_id 与 case.json 不一致 | 用 case.json 原值覆盖 |
 | `output_contract_preserved` | 原 `output_contract.fields` 有缺失 | 从 case.json 重新补齐字段键 |
+| `contract_main_field_populated` | 契约主字段 `result` 为空或 `pending_fill` | 用 `five_segments` + summary 填充，禁止空对象 |
+| `contract_main_has_five_segments` | 主字段缺五段键 | 从 `five_segments` 复制五段 |
 | `status_honest` | status 非 complete/partial/blocked | 改为 partial |
 | `segment_*_filled` | 五段任一段为空 | 从真实数据补写，禁止占位文本 |
 | `trend_has_interval_baseline_fit` | 趋势缺区间/基线/拟合/定位 | 补 `interval`、`baseline`、`fit`、`locator` |
 | `anomaly_located_and_quantified` | 异常缺对象/偏离/阈值 | 补 `object`、`degree`、`threshold` |
+| `anomaly_row_level_locator` | 定位只到整列、无精确行号 | 补 `locator.row` 与 `locator.rows:[row]` |
 | `causes_ranked_with_support_refute` | 原因缺字段或支持证据无定位 | 补证据 locator，缺失的写空数组并说明 |
+| `refuting_evidence_located` | 排除证据为纯字符串或无定位 | 转成对象并补 locator，标 `not_yet_excluded` |
+| `data_quality_declared` | 缺六类异常标志 | 补 `data_quality` 六键 |
+| `innovation_evidence_declared` | 缺创新能力证据 | 补 `innovation_evidence` |
 | `causes_sorted_by_evidence` | 强度顺序非 strong→moderate→weak | 按 strong/moderate/weak 排序 |
 | `verification_steps_executable` | 出现占位动作或无可判定预期 | 改为具体文件/字段/行号 + expected |
 | `followups_tied_to_causes` | 后续实验未指向原因 id | 补 `addresses` |

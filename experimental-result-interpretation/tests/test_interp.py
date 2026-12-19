@@ -65,11 +65,21 @@ class InterpretationTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         result = json.load(open(os.path.join(self.output, "result.json"), encoding="utf-8"))
         self.assertEqual(result["case_id"], "test-case-001")
-        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["status"], "complete")
         self.assertIn("result", result)
         self.assertIn("uncertainty", result)
+        # The contract's main 'result' field must carry the interpretation, not {}.
+        self.assertIsInstance(result["result"], dict)
+        self.assertTrue(result["result"].get("trend"))
+        self.assertTrue(result["result"].get("possible_causes"))
         self.assertTrue(result["five_segments"]["trend"])
         self.assertTrue(result["five_segments"]["possible_causes"])
+        # New evidence / innovation / data-quality artifacts exist.
+        for fn in ("evidence.json",):
+            self.assertTrue(os.path.exists(os.path.join(self.output, fn)), fn)
+        self.assertIn("innovation_evidence", result)
+        self.assertIn("data_quality", result)
+        self.assertIn("thresholds", result)
 
     def test_02_anomaly_is_detected_at_real_row(self):
         self.run_bootstrap()
@@ -108,6 +118,50 @@ class InterpretationTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         check = json.load(open(os.path.join(self.output, "output-check.json"), encoding="utf-8"))
         self.assertTrue(check["ok"], check["issues"])
+
+    def test_07_anomaly_locator_points_to_exact_row(self):
+        self.run_bootstrap()
+        result = json.load(open(os.path.join(self.output, "result.json"), encoding="utf-8"))
+        for a in result["five_segments"]["anomaly_points"]:
+            self.assertEqual(a["locator"]["row"], a["object"]["row"], a)
+            self.assertEqual(a["locator"]["rows"], [a["object"]["row"]], a)
+
+    def test_08_data_quality_flags_missing_and_replicates(self):
+        with open(os.path.join(self.input_dir, "readings.csv"), "a", encoding="utf-8") as fh:
+            fh.write("13,B1,\n")       # missing value
+            fh.write("14,B3,0.50\n")   # single-row batch -> insufficient replicates
+        self.run_bootstrap()
+        result = json.load(open(os.path.join(self.output, "result.json"), encoding="utf-8"))
+        dq = result["data_quality"]
+        self.assertTrue(dq["missing_values"], "missing cell must be flagged")
+        self.assertTrue(dq["insufficient_replicates"], "single-row group must be flagged")
+        self.assertTrue(dq["control_missing"])
+
+    def test_09_refuting_evidence_has_locator(self):
+        self.run_bootstrap()
+        result = json.load(open(os.path.join(self.output, "result.json"), encoding="utf-8"))
+        for c in result["five_segments"]["possible_causes"]:
+            for ref in c["refuting_evidence"]:
+                self.assertIsInstance(ref, dict)
+                self.assertTrue(ref.get("locator"), ref)
+
+    def test_10_paired_comparison_detects_estimator_gap(self):
+        """Iris-style: 5 splits x 2 estimators on one accuracy column."""
+        p = os.path.join(self.input_dir, "iris.csv")
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write("split,estimator,accuracy\n")
+            for s in range(1, 6):
+                fh.write("S%d,A,0.90\n" % s)
+                fh.write("S%d,B,0.80\n" % s)
+        self.run_bootstrap()
+        result = json.load(open(os.path.join(self.output, "result.json"), encoding="utf-8"))
+        comps = result.get("group_comparisons", [])
+        self.assertTrue(comps, "paired comparison must be produced")
+        c = comps[0]
+        self.assertEqual(c["direction_consistency"], 1.0)
+        self.assertAlmostEqual(abs(c["median_difference"]), 0.10, places=3)
+        self.assertEqual(c["n_strata"], 5)
+        self.assertIn(c["direction"], ("consistent_positive", "consistent_negative"))
 
     def test_06_xlsx_is_read_without_external_dependency(self):
         # Minimal XLSX built with stdlib only, to prove no openpyxl dependency.

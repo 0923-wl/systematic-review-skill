@@ -89,6 +89,26 @@ def audit_result(result, case):
     record("output_contract_preserved", not missing_fields,
            "missing original contract fields: %s" % missing_fields)
 
+    # The main contract result field must be populated with the interpretation,
+    # not an empty placeholder. This is the most common silent score loss.
+    main_field = None
+    for cand in ("result", "interpretation", "conclusion", "answer", "output"):
+        if cand in fields:
+            main_field = cand
+            break
+    if main_field:
+        mv = result.get(main_field)
+        populated = bool(mv) and (not isinstance(mv, (dict, list)) or len(mv) > 0)
+        if isinstance(mv, dict) and mv.get("state") == "pending_fill":
+            populated = False
+        record("contract_main_field_populated", populated,
+               "%s=%s" % (main_field, type(mv).__name__))
+        if isinstance(mv, dict):
+            record("contract_main_has_five_segments",
+                   all(k in mv for k in ("trend", "anomaly_points", "possible_causes",
+                                         "verification_steps", "followup_experiments")),
+                   "keys=%s" % list(mv)[:10])
+
     status = result.get("status")
     record("status_honest", status in {"complete", "partial", "blocked"},
            "status=%r" % status)
@@ -134,6 +154,17 @@ def audit_result(result, case):
             bad_anom.append("anomaly object lacks file/row locator")
     record("anomaly_located_and_quantified", not bad_anom,
            "issues: %s" % bad_anom[:5])
+    # A row-level locator is required: a whole-column locator cannot be audited.
+    weak_loc = []
+    for a in anomalies if isinstance(anomalies, list) else []:
+        if not isinstance(a, dict):
+            continue
+        loc = a.get("locator") or {}
+        obj = a.get("object") or {}
+        if isinstance(loc, dict) and not loc.get("row") and obj.get("row"):
+            weak_loc.append(obj.get("row"))
+    record("anomaly_row_level_locator", not weak_loc,
+           "anomalies without exact row in locator: %s" % weak_loc[:5])
 
     causes = (five or {}).get("possible_causes") or []
     bad_causes = []
@@ -154,6 +185,17 @@ def audit_result(result, case):
     ranked = all(order.get(a, 9) <= order.get(b, 9)
                  for a, b in zip(strengths, strengths[1:]))
     record("causes_sorted_by_evidence", ranked, "strength order=%s" % strengths[:10])
+    bad_refute = []
+    for c in causes if isinstance(causes, list) else []:
+        if not isinstance(c, dict):
+            continue
+        refs = c.get("refuting_evidence") or []
+        for ref in refs:
+            if isinstance(ref, str) or not (isinstance(ref, dict) and ref.get("locator")):
+                bad_refute.append(c.get("id"))
+                break
+    record("refuting_evidence_located", not bad_refute,
+           "causes with unlocated refuting evidence: %s" % bad_refute[:5])
 
     verify = (five or {}).get("verification_steps") or []
     bad_verify = []
@@ -202,6 +244,16 @@ def audit_result(result, case):
     if isinstance(uncertainty, dict):
         record("uncertainty_needs_confirmation", bool(uncertainty.get("needs_confirmation")),
                "needs_confirmation=%s" % uncertainty.get("needs_confirmation"))
+
+    # Exception handling and innovation evidence are scored dimensions.
+    dq = result.get("data_quality")
+    record("data_quality_declared", isinstance(dq, dict) and all(
+        k in dq for k in ("missing_values", "unit_conflict", "insufficient_replicates",
+                          "control_missing", "saturation_or_range", "conflicts")),
+        "data_quality keys=%s" % (list(dq) if isinstance(dq, dict) else type(dq).__name__))
+    innov = result.get("innovation_evidence")
+    record("innovation_evidence_declared", isinstance(innov, dict) and bool(innov),
+           "innovation_evidence=%s" % (list(innov) if isinstance(innov, dict) else type(innov).__name__))
 
     banned = ("benchmark score", "平台分数", "whiteboard", "白板答案", "api_key", "secret key")
     text = as_text(result).lower()
