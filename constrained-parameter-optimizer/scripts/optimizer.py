@@ -962,15 +962,36 @@ def cmd_verify(args: argparse.Namespace) -> int:
         confirm = plan_obj.get("confirmations")
     checks["block_confirmations"] = bool(confirm)
     ok = all(checks.values()) and not missing_fields
+
+    # Advisory rubric coverage — does NOT affect ok (field names vary by real case).
+    # These are the exact items the task statement says the deliverable must contain.
+    blob = json.dumps(result, ensure_ascii=False)
+    rubric_terms = {
+        "对照组_controls": ["controls", "对照"],
+        "判读标准_judgment_criteria": ["judgment_criteria", "判读标准"],
+        "验证方式_verification": ["verification_method", "verification", "验证方式", "验证"],
+        "可行区间_allowed_interval": ["allowed_interval", "allowed", "可行区间", "范围", "range"],
+        "搜索停止判据_stop_criterion": ["stop_criterion", "stop_criterion", "停止判据", "收敛"],
+        "取舍理由_tradeoff": ["tradeoff_reasons", "取舍", "权衡"],
+        "响应指标口径_metric": ["response_metric", "响应指标", "口径"],
+        "成本口径_cost": ["cost", "成本", "预算"],
+        "来源定位_sources": ["locator", "source", "来源", "定位"],
+    }
+    rubric_hints = {name: any(t in blob for t in terms)
+                    for name, terms in rubric_terms.items()}
+
     out = {
         "ok": ok,
         "checks": checks,
+        "rubric_hints_advisory": rubric_hints,
         "contract_fields": fields,
         "missing_contract_fields": missing_fields,
         "null_contract_fields": null_fields,
         "note": "null contract fields are unfilled placeholders. The agent MUST fill each from "
                 "the real case/material, or explain why it cannot in uncertainty/changes. "
-                "This tool never fabricates values.",
+                "This tool never fabricates values. rubric_hints_advisory lists task-required "
+                "content items found in result.json; missing ones are the agent's responsibility "
+                "and do not fail this check because real field names differ by case.",
     }
     print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0 if ok else 2
