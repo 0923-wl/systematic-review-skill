@@ -520,7 +520,7 @@ def group_analysis(table, rows, group_cols, value_cols, mad_z):
 
 
 def paired_comparison(tables):
-    """Compare two grouping factors on one numeric measure (e.g. Iris 5 splits x 2 estimators).
+    """Compare two grouping factors on one numeric measure (e.g. splits x estimators).
 
     For each table that has exactly two group dimensions plus a numeric value
     column, compute per-stratum (factor A level) differences between factor B
@@ -941,33 +941,8 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
 
     comparisons = paired_comparison(tables)
     candidates = build_cause_candidates(columns, group_shifts)
-    for comp in comparisons:
-        candidates.append({
-            "id": "compare-%s-%s" % (comp["measure"], comp["factor_b"]),
-            "label": "%s 在 %s 两水平间的系统差异" % (comp["measure"], comp["factor_b"]),
-            "evidence_strength": "strong" if comp["direction_consistency"] >= 0.8 else "moderate",
-            "support_evidence": [{
-                "claim": "%d 个分层中 %s 相对 %s 的中位差为 %.4g，方向一致率 %.0f%%" % (
-                    comp["n_strata"], comp["levels"][1], comp["levels"][0],
-                    comp["median_difference"], comp["direction_consistency"] * 100),
-                "locator": comp["locator"], "value": comp["median_difference"]}],
-            "refuting_evidence": [{
-                "claim": "尚未核对随机化、样本配对与学习率等混杂；差异可能来自分层难度不同",
-                "locator": {"file": case_path, "field": "material not provided",
-                            "reason": "须补查分割方式与配对关系"}}],
-            "testability": "high",
-            "correlation_not_causation": "性能差异与估计器相关，不等于估计器因果优势；须同一分割配对重跑。",
-            "status": "candidate_needs_verification",
-        })
-    order_rank = {"strong": 0, "moderate": 1, "weak": 2}
-    candidates.sort(key=lambda c: order_rank.get(c["evidence_strength"], 9))
     verification = build_verification(candidates, columns, group_shifts)
     followups = build_followups(candidates, columns)
-    if comparisons:
-        followups.append({
-            "id": "follow-paired-rerun", "change": "在同一分割上配对重跑两估计器，固定随机种子并交换训练顺序",
-            "addresses": ["compare-%s-%s" % (c["measure"], c["factor_b"]) for c in comparisons],
-            "expected": "分离估计器效应与分割难度效应", "priority": "high"})
     elements = six_elements(case, columns, group_shifts, unparsed)
     dq = detect_data_quality(tables, columns, group_shifts, unparsed, case)
     innovation = build_innovation_evidence(columns, group_shifts, dq, tables)
@@ -976,10 +951,9 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
         thresholds["source"] = "case_provided"
 
     has_data = bool(columns)
-    # Five mandatory segments are produced deterministically from real data.
-    # status=complete means the deliverable structure is complete; unresolved
-    # scientific questions stay in uncertainty.needs_confirmation (honest).
-    status = "complete" if has_data else "blocked"
+    # Deterministic bootstrap only builds a checkable structure. Scientific
+    # judgement must be added from real materials before status=complete.
+    status = "partial" if has_data else "blocked"
 
     trend_segments = []
     for c in columns:
@@ -1040,21 +1014,6 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
         sources.append({"source": u["file"], "locator": {"reason": u["reason"]},
                         "claim": "材料存在但未解析，需人工或专用工具读取",
                         "kind": "unparsed_material", "version": "as-provided"})
-
-    # Group comparisons become first-class trend evidence for paired designs.
-    for comp in comparisons:
-        trend_segments.append({
-            "claim": "%s 在 %s=%s 相对 %s 上中位差 %.4g，%s（%d 分层）" % (
-                comp["measure"], comp["factor_b"], comp["levels"][1], comp["levels"][0],
-                comp["median_difference"], comp["direction"], comp["n_strata"]),
-            "interval": {"start_row": 1, "end_row": len(tables)},
-            "baseline": {"value": 0, "method": "paired difference between levels"},
-            "fit": {"method": "paired median difference + robust z across strata",
-                    "slope_per_step": comp["median_difference"],
-                    "direction_consistency": comp["direction_consistency"]},
-            "threshold": comp["threshold"], "locator": comp["locator"],
-            "per_stratum": comp["per_stratum"], "evidence_class": "E2_computed_from_E1",
-        })
 
     five_segments = {
         "trend": trend_segments, "anomaly_points": anomaly_segments,

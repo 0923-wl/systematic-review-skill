@@ -65,7 +65,7 @@ class InterpretationTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         result = json.load(open(os.path.join(self.output, "result.json"), encoding="utf-8"))
         self.assertEqual(result["case_id"], "test-case-001")
-        self.assertEqual(result["status"], "complete")
+        self.assertEqual(result["status"], "partial")
         self.assertIn("result", result)
         self.assertIn("uncertainty", result)
         # The contract's main 'result' field must carry the interpretation, not {}.

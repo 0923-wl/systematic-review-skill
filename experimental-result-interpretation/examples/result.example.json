@@ -1,282 +1,42 @@
 {
   "_notice": "示意输出，仅说明字段结构与定位写法；不是官方案例结果，不得当作答案提交。",
   "case_id": "example-interpretation-001",
-  "status": "complete",
+  "status": "partial",
   "valid": true,
-  "result": {
-    "summary": "示意：五段结论摘要（非官方案例结果）",
-    "status": "complete",
-    "trend": [
-      {
-        "claim": "OD600 在区间内缓慢上升",
-        "interval": {
-          "start_row": 2,
-          "end_row": 9
-        },
-        "baseline": {
-          "value": 0.21,
-          "method": "statistical_baseline"
-        },
-        "fit": {
-          "method": "OLS",
-          "slope_per_step": 0.012,
-          "r2": 0.72,
-          "total_change": 0.096
-        },
-        "threshold": {
-          "source": "default_rule",
-          "robust_z": 3.5
-        },
-        "locator": {
-          "file": "/input/example.csv",
-          "sheet": "table",
-          "column": "OD600"
-        }
-      }
-    ],
-    "anomaly_points": [
-      {
-        "object": {
-          "file": "/input/example.csv",
-          "sheet": "table",
-          "column": "OD600",
-          "row": 7,
-          "batch_or_channel": {
-            "batch": "B2"
-          }
-        },
-        "degree": {
-          "robust_z": 4.1,
-          "relative_deviation": 0.19
-        },
-        "threshold": {
-          "robust_z": 3.5,
-          "iqr_k": 1.5
-        },
-        "locator": {
-          "file": "/input/example.csv",
-          "sheet": "table",
-          "column": "OD600",
-          "row": 7
-        }
-      }
-    ],
-    "possible_causes": [
-      {
-        "id": "cause-batch-B2",
-        "label": "批次 B2 组间偏移",
-        "evidence_strength": "moderate",
-        "support_evidence": [
-          {
-            "claim": "B2 组中位数高于总体",
-            "locator": {
-              "file": "/input/example.csv",
-              "column": "batch"
-            },
-            "value": 0.05
-          }
-        ],
-        "refuting_evidence": [
-          {
-            "claim": "尚未核对试剂批号与操作者"
-          }
-        ],
-        "testability": "high",
-        "correlation_not_causation": "批次相关不等于批次原因；需交叉批次重跑。",
-        "status": "candidate_needs_verification"
-      }
-    ],
-    "verification_steps": [
-      {
-        "id": "verify-batch-B2",
-        "priority": "high",
-        "checks": [
-          {
-            "action": "回查原始单元格",
-            "target_file": "/input/example.csv",
-            "sheet": "table",
-            "column": "OD600",
-            "rows": [
-              7
-            ],
-            "expected": "数值与 result.json 一致",
-            "executable": true
-          }
-        ]
-      }
-    ],
-    "followup_experiments": [
-      {
-        "id": "follow-cross-batch",
-        "change": "交叉批次并随机化孔位",
-        "addresses": [
-          "cause-batch-B2"
-        ],
-        "expected": "分离批次与孔位效应",
-        "priority": "high"
-      }
-    ],
-    "six_elements": {},
-    "data_quality": {
-      "missing_values": [],
-      "unit_conflict": [],
-      "insufficient_replicates": [],
-      "control_missing": false,
-      "saturation_or_range": [],
-      "conflicts": []
-    },
-    "thresholds": {
-      "source": "default_rule",
-      "mad_z": 3.5,
-      "iqr_k": 1.5,
-      "provided": []
-    }
-  },
   "five_segments": {
-    "trend": [
-      {
-        "claim": "OD600 在区间内缓慢上升",
-        "interval": {
-          "start_row": 2,
-          "end_row": 9
-        },
-        "baseline": {
-          "value": 0.21,
-          "method": "statistical_baseline"
-        },
-        "fit": {
-          "method": "OLS",
-          "slope_per_step": 0.012,
-          "r2": 0.72,
-          "total_change": 0.096
-        },
-        "threshold": {
-          "source": "default_rule",
-          "robust_z": 3.5
-        },
-        "locator": {
-          "file": "/input/example.csv",
-          "sheet": "table",
-          "column": "OD600"
-        }
-      }
-    ],
-    "anomaly_points": [
-      {
-        "object": {
-          "file": "/input/example.csv",
-          "sheet": "table",
-          "column": "OD600",
-          "row": 7,
-          "batch_or_channel": {
-            "batch": "B2"
-          }
-        },
-        "degree": {
-          "robust_z": 4.1,
-          "relative_deviation": 0.19
-        },
-        "threshold": {
-          "robust_z": 3.5,
-          "iqr_k": 1.5
-        },
-        "locator": {
-          "file": "/input/example.csv",
-          "sheet": "table",
-          "column": "OD600",
-          "row": 7
-        }
-      }
-    ],
-    "possible_causes": [
-      {
-        "id": "cause-batch-B2",
-        "label": "批次 B2 组间偏移",
-        "evidence_strength": "moderate",
-        "support_evidence": [
-          {
-            "claim": "B2 组中位数高于总体",
-            "locator": {
-              "file": "/input/example.csv",
-              "column": "batch"
-            },
-            "value": 0.05
-          }
-        ],
-        "refuting_evidence": [
-          {
-            "claim": "尚未核对试剂批号与操作者"
-          }
-        ],
-        "testability": "high",
-        "correlation_not_causation": "批次相关不等于批次原因；需交叉批次重跑。",
-        "status": "candidate_needs_verification"
-      }
-    ],
-    "verification_steps": [
-      {
-        "id": "verify-batch-B2",
-        "priority": "high",
-        "checks": [
-          {
-            "action": "回查原始单元格",
-            "target_file": "/input/example.csv",
-            "sheet": "table",
-            "column": "OD600",
-            "rows": [
-              7
-            ],
-            "expected": "数值与 result.json 一致",
-            "executable": true
-          }
-        ]
-      }
-    ],
-    "followup_experiments": [
-      {
-        "id": "follow-cross-batch",
-        "change": "交叉批次并随机化孔位",
-        "addresses": [
-          "cause-batch-B2"
-        ],
-        "expected": "分离批次与孔位效应",
-        "priority": "high"
-      }
-    ]
+    "trend": [{
+      "claim": "OD600 在区间内缓慢上升",
+      "interval": {"start_row": 2, "end_row": 9},
+      "baseline": {"value": 0.21, "method": "statistical_baseline"},
+      "fit": {"method": "OLS", "slope_per_step": 0.012, "r2": 0.72, "total_change": 0.096},
+      "threshold": {"source": "default_rule", "robust_z": 3.5},
+      "locator": {"file": "/input/example.csv", "sheet": "table", "column": "OD600"}
+    }],
+    "anomaly_points": [{
+      "object": {"file": "/input/example.csv", "sheet": "table", "column": "OD600", "row": 7, "batch_or_channel": {"batch": "B2"}},
+      "degree": {"robust_z": 4.1, "relative_deviation": 0.19},
+      "threshold": {"robust_z": 3.5, "iqr_k": 1.5},
+      "locator": {"file": "/input/example.csv", "sheet": "table", "column": "OD600", "row": 7}
+    }],
+    "possible_causes": [{
+      "id": "cause-batch-B2",
+      "label": "批次 B2 组间偏移",
+      "evidence_strength": "moderate",
+      "support_evidence": [{"claim": "B2 组中位数高于总体", "locator": {"file": "/input/example.csv", "column": "batch"}, "value": 0.05}],
+      "refuting_evidence": [{"claim": "尚未核对试剂批号与操作者"}],
+      "testability": "high",
+      "correlation_not_causation": "批次相关不等于批次原因；需交叉批次重跑。",
+      "status": "candidate_needs_verification"
+    }],
+    "verification_steps": [{
+      "id": "verify-batch-B2", "priority": "high",
+      "checks": [{"action": "回查原始单元格", "target_file": "/input/example.csv", "sheet": "table", "column": "OD600", "rows": [7], "expected": "数值与 result.json 一致", "executable": true}]
+    }],
+    "followup_experiments": [{
+      "id": "follow-cross-batch", "change": "交叉批次并随机化孔位", "addresses": ["cause-batch-B2"], "expected": "分离批次与孔位效应", "priority": "high"
+    }]
   },
-  "evidence": [
-    {
-      "source": "/input/example.csv",
-      "locator": {
-        "file": "/input/example.csv",
-        "sheet": "table",
-        "column": "OD600"
-      },
-      "claim": "读数来自原始表格",
-      "kind": "primary_data",
-      "version": "as-provided"
-    }
-  ],
-  "uncertainty": {
-    "unresolved": [],
-    "assumptions": [
-      "默认稳健阈值"
-    ],
-    "needs_confirmation": [
-      "对照类型",
-      "批次元数据"
-    ],
-    "conflicts": []
-  },
-  "routing": {
-    "status": "partial",
-    "reason": "示意输出，字段结构演示",
-    "output_contract_fields": [
-      "case_id",
-      "status",
-      "result",
-      "evidence",
-      "uncertainty"
-    ]
-  }
+  "evidence": [{"source": "/input/example.csv", "locator": {"file": "/input/example.csv", "sheet": "table", "column": "OD600"}, "claim": "读数来自原始表格", "kind": "primary_data", "version": "as-provided"}],
+  "uncertainty": {"unresolved": [], "assumptions": ["默认稳健阈值"], "needs_confirmation": ["对照类型", "批次元数据"], "conflicts": []},
+  "routing": {"status": "partial", "reason": "示意输出，字段结构演示", "output_contract_fields": ["case_id", "status", "result", "evidence", "uncertainty"]}
 }

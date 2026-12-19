@@ -1,4 +1,4 @@
-# Experimental Result Interpretation & Anomaly Attribution Skill v2.0
+# Experimental Result Interpretation & Anomaly Attribution Skill v3.0
 
 一个可被 Agent 调用的实验结果判读 Skill。把真实读数、曲线、图谱与日志，转换成**趋势 / 异常点 / 可能原因 / 复核步骤 / 后续实验建议**五段可复算结论。
 
@@ -8,14 +8,6 @@
 2. 按 `SKILL.md` 的硬性顺序执行两个脚本：`scripts/interp_bootstrap.py`、`scripts/interp_audit.py`。
 3. 用真实材料补足科学解释，最多 3 轮修订。
 4. 运行 `interp_audit.py verify-output`，确认 `output-check.json.ok=true`。
-
-## v2.0 相对 v1.0 的关键修复
-
-- **契约主字段 `result` 从空 `{}` 改为完整判读对象**——上一版最可能的静默失分点。
-- 修复分组数据触发的 `KeyError` 崩溃（单位换算检测取错层级），避免真实案例零产物。
-- 异常定位精确到行；排除证据也带定位；`status=complete` 语义与未决项分离。
-- 新增配对比较（5 split × 2 estimator）、数据质量六类标志、创新证据字段。
-- Excel 列字母支持 AA/AZ 以后，不再因 `chr(65+i)` 越界。
 
 ## 文件结构
 
@@ -49,6 +41,8 @@ python3 tests/test_interp.py
 ## 设计原则
 
 - 先落盘合法结果，再逐步改进；失败时保持诚实的部分结果。
+- 确定性初稿状态为 partial；只有真实材料补足科学判断且审计无 issue 才升级 complete。
+- 不把固定案例名称、结论或答案写进 Skill；一切判断来自运行时读取的真实文件。
 - 只读真实输入；标签与内容不符时以文件为准。
 - 每条结论可回指文件、字段、行号、阈值与版本。
 - 原因候选按证据强度排序，支持与排除证据并列，不把相关写成因果。

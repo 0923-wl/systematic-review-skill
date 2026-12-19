@@ -3,7 +3,7 @@ name: experimental-result-interpretation
 description: "Interpret real experimental readings into five checkable conclusions: result trend, anomaly points, ranked possible causes, executable verification steps and follow-up experiment suggestions. Use for 实验结果判读, 结果解释, 异常分析, 异常归因, 趋势判读, 拐点, 平台期, 批次效应, 通道异常, 原因候选排序, 复核清单, 补做实验, curve/table/spectrum/batch data interpretation. Read the actual case files and data; never assume content from a domain label. Not for writing experimental plans, literature reviews, paper drafting, or replacing safety/ethics review."
 ---
 
-# 实验结果判读与异常归因 Skill v2.0
+# 实验结果判读与异常归因 Skill v3.0
 
 把一批真实读数、曲线、图谱和设备日志，变成**五段可被第二个人复算的结论**：
 **结果趋势 → 异常点 → 可能原因 → 复核步骤 → 后续实验建议**。
@@ -37,12 +37,13 @@ python3 /skills/weekly-skill/scripts/interp_bootstrap.py \
 该脚本会实际读取 `/input` 下每一个数据文件：CSV/TSV、JSON、XLSX/XLSM（纯标准库解析，含共享字符串与多工作表）、文本与 MATLAB 脚本，并记录每个数值的原始文件、工作表、列和行号。它计算：
 
 - 稳健基线（中位数、1.4826×MAD）、线性拟合斜率/R²、拐点、平台期；
-- 异常点（稳健 z ≥ 3.5 且/或越出 IQR×1.5），给出**精确行号定位**、偏离幅度和所在批次/通道上下文；
-- 分组偏移（batch/channel/well/sample/replicate/**estimator/split/fold** 等维度）、饱和端点、单位换算疑点；
-- **配对比较**：当表中同时有两个分组维度（如 5 splits × 2 estimators），逐分层计算两水平的配对差、方向一致率、偏离分层——这是"哪个估计器更优、是否稳定"的直接证据；
-- **数据质量六类标志**：缺失值、单位冲突、重复数不足、对照缺失、饱和/量程、结论冲突，全部落到具体文件与组；
-- 按证据强度排序的原因候选（**每条排除证据也带定位**）、可执行复核清单、后续实验建议；
-- 六类科研要素、创新证据（`innovation_evidence`）、阈值来源（`thresholds`）。
+- 异常点（稳健 z ≥ 3.5 且/或越出 IQR×1.5），给出偏离幅度、所在批次/通道上下文与精确到行号的定位；
+- 分组偏移（batch/channel/well/sample/replicate/estimator/split 等维度）、饱和端点、单位换算疑点；
+- 按证据强度排序的原因候选（支持与排除证据均带定位）、可执行复核清单、后续实验建议；
+- 六类科研要素与数据质量六类标志（缺失、单位冲突、重复不足、对照缺失、饱和、冲突）；
+- 当数据含两个分组维度时，逐层做配对差与方向一致性比较，作为可复算证据。
+
+无论领域标签写什么，都以实际读取的文件为准；单位、方法与阈值歧义保留。
 
 **即使后续模型请求失败，第 1 步也已产出合法 `result.json`。** 状态会是 `partial`，这是诚实的，不是失败。
 
@@ -94,28 +95,26 @@ python3 /skills/weekly-skill/scripts/interp_audit.py verify-output \
 | 类别 | 字段 |
 |-|-|
 | 标识与状态 | `case_id`、`status`、`valid`、`routing` |
-| 契约主字段 | **`result`**：始终填充完整判读对象（五段 + summary + 六要素 + 数据质量 + 阈值），绝不留空 `{}` |
+| 契约主字段 | `result`：与 `five_segments` 同源，填充完整五段与摘要，不留空 `{}` |
 | 五段结论 | `interpretation`、`five_segments`（含 `trend` / `anomaly_points` / `possible_causes` / `verification_steps` / `followup_experiments`） |
-| 证据 | `evidence`、`sources`（含 `source`、`locator`、`claim`、`version`）；异常证据定位到**精确行号** |
+| 证据 | `evidence`、`sources`（含 `source`、`locator`、`claim`、`version`）；异常证据精确到行 |
 | 科学要素 | `six_elements`、`controls`、`parameters`、`risk_and_anomaly` |
-| 数据质量 | `data_quality`（缺失/单位/重复不足/对照缺失/饱和/冲突）、`thresholds`（含来源与案例给定值） |
-| 创新能力 | `innovation_evidence`、`group_comparisons`（配对比较） |
+| 数据质量 | `data_quality`（缺失/单位/重复/对照/饱和/冲突）、`thresholds`、`group_comparisons`（配对设计） |
 | 边界 | `uncertainty`、`needs_confirmation`、`conflicts` |
 | 变更 | `changes`、`revision_history` |
 
-`status=complete` 表示**五段交付结构齐全、证据可定位**；未决的科学判断（对照、单位、机理）诚实放入 `uncertainty.needs_confirmation`，不因此降级为部分结果。材料完全无法读取时用 `blocked`。不要编造平台分数或白板结果。
+`status=complete` 仅在五段齐全、证据可定位、无未决 issue 时允许；否则用 `partial`。确定性初稿只形成可检查的结构，科学判断须由真实材料补足后再升级状态。不要编造平台分数或白板结果。
 
 ## 审计器检查项
 
 | 类别 | 检查 |
 |-|-|
-| 契约主字段 | `result` 必须填充且含五段，禁止空 `{}` 或 `pending_fill` |
+| 契约主字段 | `result` 非空且与五段同源 |
 | 五段结论 | trend / anomaly / causes / verification / follow-up 全部非空 |
 | 趋势 | 含区间、基线、拟合方式与来源定位 |
-| 异常 | 含对象、偏离幅度、阈值、**精确行号**定位（整列定位视为不合格） |
-| 原因 | 按证据强度排序，含支持与排除证据（**排除证据也须定位**），声明相关不等于因果 |
-| 数据质量 | 缺失/单位/重复不足/对照缺失/饱和/冲突六类标志齐全 |
-| 创新证据 | `innovation_evidence` 存在且分组比较能力已记录 |
+| 异常 | 含对象、偏离幅度、阈值、精确到行的定位 |
+| 原因 | 按证据强度排序，含支持与排除证据（均带定位），声明相关不等于因果 |
+| 数据质量 | 六类异常标志齐全，未确认项不写成事实 |
 | 复核 | 每条动作可执行、有目标文件与预期结果，无占位空话 |
 | 后续 | 对应原因候选与证据缺口 |
 | 六要素 | 假设变量、对照、设备材料批次、时间成本、参数范围、风险异常 |
@@ -160,17 +159,5 @@ python3 /skills/weekly-skill/scripts/interp_audit.py verify-output \
 4. 候选原因按证据强度排序，且都有支持与排除证据；
 5. 复核步骤可被第二个人按文件、字段、行号执行；
 6. 没有提交正式案例答案、白板、平台分数、凭证或二进制文件。
-
-## 针对真实案例形态的适配
-
-题面给出的固定案例包含三类典型数据形态，本 Skill 均已内置适配：
-
-| 真实形态 | 判读要点 | 对应实现 |
-|-|-|-|
-| 197 条弯曲原始曲线 + 工作簿 / MATLAB | 逐条曲线的趋势/拐点/峰值按原始顺序计算；跨曲线比较偏离；文本脚本只读证据不臆造 | 列趋势 + change_point + 行级异常 + 文本材料清单 |
-| Iris 5 split × 2 estimator 计算实验 | 同一 split 上配对比较两估计器，给出中位差、方向一致率与偏离 split | `paired_comparison` + `group_comparisons` + 配对重跑建议 |
-| 12-sheet 工作簿 + 论文全文 | 逐工作表统计、跨表组维度一致性；论文只按页/表/图定位，不预抽取答案层 | 纯标准库多 sheet 解析 + `sharedStrings` + 未解析材料声明 |
-
-无论标签写什么，都以**实际文件**为准；单位、方法与阈值歧义保留。
 
 详细规则见 `references/interpretation-rules.md`、`references/validation-rules.md`、`references/output-contract.md`、`references/evidence-and-safety.md`、`references/data-formats.md`。模板见 `templates/`，最小接口示例见 `examples/`（示例均非官方案例答案）。
