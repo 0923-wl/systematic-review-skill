@@ -1,0 +1,63 @@
+{
+  "case_id": "<from case.json>",
+  "status": "partial",
+  "valid": true,
+  "interpretation": {
+    "trend": [
+      {
+        "claim": "<指标 + 方向 + 幅度>",
+        "interval": {"start_row": 1, "end_row": 50},
+        "baseline": {"value": 0, "method": "control | statistical_baseline"},
+        "fit": {"method": "OLS", "slope_per_step": 0, "r2": 0, "total_change": 0},
+        "threshold": {"source": "default_rule | case_provided", "robust_z": 3.5},
+        "locator": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>"}
+      }
+    ],
+    "anomaly_points": [
+      {
+        "object": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>", "row": 12, "batch_or_channel": "<group>"},
+        "degree": {"robust_z": 0, "relative_deviation": 0},
+        "threshold": {"robust_z": 3.5, "iqr_k": 1.5},
+        "locator": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>", "row": 12}
+      }
+    ],
+    "possible_causes": [
+      {
+        "id": "cause-1",
+        "label": "<候选原因>",
+        "evidence_strength": "strong | moderate | weak",
+        "support_evidence": [{"claim": "<主张>", "locator": {"file": "/input/...", "column": "<col>"}, "value": 0}],
+        "refuting_evidence": [{"claim": "<尚未排除的替代解释>"}],
+        "testability": "high | medium | low",
+        "correlation_not_causation": "<具体风险>",
+        "status": "candidate_needs_verification"
+      }
+    ],
+    "verification_steps": [
+      {
+        "id": "verify-1", "priority": "high | medium",
+        "checks": [
+          {"action": "回查原始单元格", "target_file": "/input/...", "sheet": "<sheet>", "column": "<col>", "rows": [12], "expected": "<可判定结果>", "executable": true}
+        ],
+        "purpose": "<验证哪个候选>"
+      }
+    ],
+    "followup_experiments": [
+      {"id": "follow-1", "change": "<具体改动>", "addresses": ["cause-1"], "expected": "<预期>", "priority": "high"}
+    ]
+  },
+  "five_segments": "<same object as interpretation; duplicate for compatibility>",
+  "evidence": [{"source": "/input/...", "locator": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>"}, "claim": "<主张>", "kind": "primary_data", "version": "as-provided"}],
+  "sources": "<same array as evidence>",
+  "six_elements": {
+    "hypothesis_and_variables": {"status": "from_case | pending_source_read", "content": "<goal>", "variables": []},
+    "controls": {"status": "pending_source_read", "declared": null, "note": "<对照类型与排除的混杂>"},
+    "equipment_and_material_batches": {"status": "partial", "group_dimensions": [], "unparsed_materials": []},
+    "time_and_cost": {"status": "not_provided", "declared": null},
+    "parameter_ranges": {"status": "observed_only", "ranges": []},
+    "risk_and_anomaly": {"status": "computed", "anomaly_count": 0, "group_shift_count": 0}
+  },
+  "uncertainty": {"unresolved": [], "assumptions": [], "needs_confirmation": [], "conflicts": []},
+  "changes": [],
+  "routing": {"status": "partial", "reason": "<诚实说明>", "conflicts": [], "output_contract_fields": []}
+}
