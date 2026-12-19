@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "plan_audit.py"
+BOOTSTRAP = ROOT / "scripts" / "plan_bootstrap.py"
 EXAMPLES = ROOT / "examples"
 
 
@@ -100,6 +101,21 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         report = json.loads((self.output / "output-check.json").read_text(encoding="utf-8"))
         self.assertTrue(report["ok"])
+
+    def test_bootstrap_creates_resource_bound_plan(self):
+        case_path = self.root / "case.json"
+        case_path.write_text(json.dumps(self.case, ensure_ascii=False), encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(BOOTSTRAP), "--case", str(case_path), "--work", str(self.work)],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        plan = json.loads((self.work / "plan.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(plan["steps"]), 5)
+        self.assertEqual(plan["total_cost"], 2000)
+        self.assertEqual(plan["total_duration_h"], 14)
+        self.assertTrue(plan["hard_threshold_report"])
+        self.assertTrue(plan["quality_gates"])
 
     def test_finite_domain_revision(self):
         case_path = self.root / "case.json"

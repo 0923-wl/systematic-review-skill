@@ -7,16 +7,18 @@
 - 平台主结果：`/app/output/result.json`
 - Skill 安装路径：`/skills/weekly-skill`
 - 审计脚本：`/skills/weekly-skill/scripts/plan_audit.py`
+- 初稿脚本：`/skills/weekly-skill/scripts/plan_bootstrap.py`
 
 ## `result.json`
 
 必须包含：
 
 - `case_id`：来自 `/input/case.json`，不得改写。
-- `status`：`complete` / `partial` / `blocked`。只有审计 `issues == 0` 时才能写 `complete`。
-- `valid`：审计是否无 issue。
+- `status`：`complete` / `partial` / `blocked`。只有**所选方案** `issues == 0` 且有效时才能写 `complete`。
+- `valid`：所选方案是否无 issue。
 - `selected_plan`：生成方案或候选方案 ID。
-- `deliverables`：`plan.json`、`validation.json`、`comparison.csv`、`audit.json`。
+- `selected_evaluation`：所选方案的 valid/issues/算术，防止生成初稿的 issue 误判胜者。
+- `deliverables`：`plan.json`、`validation.json`、`comparison.csv`、`audit.json`、`bootstrap.json`。
 - `counts`：issues、warnings、checks、steps、cost、duration_h。
 - `routing`：
   - `uncertainty`：所有 warning 与显式假设。

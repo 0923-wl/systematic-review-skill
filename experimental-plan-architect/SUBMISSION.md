@@ -9,19 +9,21 @@
 ## 好作品：怎么用
 
 1. 运行 `preflight` 读取 `/input/case.json`、`/input/task.md`，识别合同、参数域、候选方案和输出契约。
-2. Agent 阅读实际材料，将可定位证据写入 `/app/work/evidence.json`。
-3. 生成结构化 `/app/work/plan.json`：假设、变量、对照、步骤、参数、资源、排期、风险、确认项和变更记录。
+2. 运行 `plan_bootstrap.py`，从真实 case 立即生成资源绑定的方案初稿、证据台账和硬阈值报告；随后审计一次，先落盘合法 `result.json`。
+3. Agent 阅读实际材料，补足 `/app/work/plan.json` 中的假设、变量操作定义、对照目的、证据定位、风险判据、质量门和确认项。
 4. 运行 `audit`：审计器重算成本/时长，检查参数域、对照覆盖、设备绑定、预约窗口、容量、依赖、截止时间和输出契约，并比较所有候选方案。
-5. 按 issues 做最多 3 轮最小改动修订；必要时运行 `revise` 在有限域内搜索满足硬约束且改动最少的参数组合。
-6. 运行 `verify-output`，确认 `result.json` 的 case_id、output_contract 字段和状态与审计结果一致。
+5. 按 issues 做最多 3 轮最小改动修订；遇到预算/时间/参数域冲突时调用 `revise`，在有限域内搜索满足硬约束且改动最少的参数组合，再人工判断是否科学可接受。
+6. 运行 `verify-output`，确认 `result.json` 的 case_id、output_contract 字段和状态与**所选方案**审计结果一致。
 
 适用条件：题目提供结构化 case、真实材料、资源/价格/预约合同和有限参数域。限制：工具验证的是声明模型和显式排期，不证明科学结论，不判断物理单位意义，不预测未测结果。
 
 ## 好效果：如何证明有效
 
+- `scripts/plan_bootstrap.py` 把资源合同直接转成步骤、成本、时长、参数域、对照、风险、质量门和硬阈值报告，降低模型在有限预算内漏写结构化字段的概率。
 - `scripts/plan_audit.py` 提供四个可独立复跑的子命令：`preflight`、`audit`、`revise`、`verify-output`。
-- `tests/test_plan_audit.py` 包含 7 项回归测试，覆盖：合法样例通过、成本算术错误、参数越界、缺少阳性对照、设备容量冲突、输出契约校验、有限域修订搜索。本地全部通过。
-- 审计产物 `audit.json` 保留逐项 checks/issues/warnings/arithmetic；`validation.json` 与 `comparison.csv` 保留候选方案排名与失败原因；`result.json` 保留 case_id、来源、不确定性、确认项和变更记录。
+- `tests/test_plan_audit.py` 包含 8 项回归测试，覆盖：确定性初稿、合法样例通过、成本算术错误、参数越界、缺少阳性对照、设备容量冲突、输出契约校验、有限域修订搜索。本地全部通过。
+- 审计产物 `audit.json` 保留逐项 checks/issues/warnings/arithmetic；`validation.json` 与 `comparison.csv` 保留候选方案排名与失败原因；`result.json` 保留 case_id、来源、不确定性、确认项、变更记录、所选方案评估和扩展字段别名。
+- `status` 由所选方案而非生成初稿的 issues 决定，避免把有效候选方案误写成 partial。
 - 平台固定案例的基础 Agent / Skill Agent 对照由组织方生成。本提交不编造 benchmark 分数、不提交正式案例答案、不把示例输出冒充官方结果。
 
 ## 提交边界

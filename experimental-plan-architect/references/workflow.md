@@ -9,13 +9,17 @@
 
 字段冲突时，以实际材料为准，并把冲突写入 `audit.json`；不得静默选择对方案有利的一方。
 
-## 五步闭环
+## 六步闭环
 
 ### A. 预检
 
 运行 `preflight`，确认 case/task 可读、合同是否齐备、输出契约是什么。若输入缺失，继续生成诚实的部分结果，不要中断到最后才报错。
 
-### B. 科学设计
+### B. 确定性初稿与早保存
+
+紧接着运行 `plan_bootstrap.py`，从 `case.json` 生成 `plan.json`、`evidence.json` 和 `bootstrap.json`。随后立刻运行一次 `audit`，使 `/app/output/result.json` 在任何后续失败前已经存在。初稿中的科学判断允许是 `design_assumption` 或 `needs_confirmation`，但算术、资源绑定与有限域来自案例合同。
+
+### C. 科学设计
 
 按以下顺序写：
 
@@ -27,7 +31,7 @@
 6. 失败模式 → 判据、动作、止损、替代路径。
 7. 不确定信息 → 确认项与负责人。
 
-### C. 候选比较
+### D. 候选比较
 
 如果案例给 3 个版本候选方案：
 
@@ -36,7 +40,7 @@
 - 保留每个候选的失败原因，不要只输出胜者。
 - 胜者的选择理由写进 `result.json.routing.uncertainty`。
 
-### D. 修订
+### E. 修订
 
 对原方案中的每个失败约束：
 
@@ -48,9 +52,9 @@
 
 `revise` 子命令可做最小改动的有限域搜索；它只验证声明模型，不证明科学合理性。
 
-### E. 交付
+### F. 交付
 
-运行 `audit` 和 `verify-output`。最终 `result.json` 必须自洽：状态、issues、selected_plan、deliverables、contract 字段互相对应。
+重跑 `audit` 和 `verify-output`。最终 `result.json` 必须自洽：状态、所选方案的 issues、selected_plan、deliverables、contract 字段互相对应；生成初稿的 issue 不得错误地把有效候选方案标成 partial。
 
 ## 预算策略
 

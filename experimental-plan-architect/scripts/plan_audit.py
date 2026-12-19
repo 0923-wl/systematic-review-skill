@@ -591,6 +591,23 @@ class Auditor:
             "warnings": self.warnings,
             "checks": self.checks,
             "arithmetic": arithmetic,
+            "hypothesis": self.plan.get("hypothesis"),
+            "variables": as_list(self.plan.get("variables")),
+            "controls": as_list(self.plan.get("controls")),
+            "steps": as_list(self.plan.get("steps")),
+            "parameters": as_list(self.plan.get("parameters")),
+            "resources": as_dict(self.plan.get("resources")),
+            "schedule": as_list(self.plan.get("schedule")),
+            "risks": as_list(self.plan.get("risks")),
+            "sources": as_list(self.plan.get("sources")),
+            "evidence": as_list(self.plan.get("evidence")),
+            "confirmations": self.plan.get("confirmations"),
+            "assumptions": as_list(self.plan.get("assumptions")),
+            "changes": as_list(self.plan.get("changes")),
+            "revision_history": as_list(self.plan.get("revision_history")),
+            "quality_gates": self.plan.get("quality_gates"),
+            "judgment_criteria": self.plan.get("judgment_criteria"),
+            "hard_threshold_report": self.plan.get("hard_threshold_report"),
             "counts": {
                 "issues": len(self.issues),
                 "warnings": len(self.warnings),
@@ -615,71 +632,178 @@ def load_evidence(work: Path, case: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
+def contract_value(
+    key: Any,
+    case: Dict[str, Any],
+    plan: Dict[str, Any],
+    audit: Dict[str, Any],
+    validation: Dict[str, Any],
+    selected_eval: Dict[str, Any],
+) -> Any:
+    """Map a common output-contract field name to an honest computed value."""
+    name = str(key).strip().lower()
+    selected = validation.get("selected")
+    selected_plan = plan
+    if selected != audit.get("generated", {}).get("id"):
+        for cand in case["candidates"]:
+            if str(cand.get("id")) == str(selected):
+                selected_plan = normalize_plan(cand.get("plan") or cand, case["case_id"])
+                break
+    generated = audit.get("generated", {}) if isinstance(audit.get("generated"), dict) else {}
+
+    def pv(field: str) -> Any:
+        value = selected_plan.get(field)
+        return generated.get(field) if value in (None, "", [], {}) else value
+
+    table: Dict[str, Any] = {
+        "case_id": case["case_id"],
+        "status": "complete" if selected_eval.get("valid") and selected_eval.get("counts", {}).get("issues") == 0 else "partial",
+        "valid": bool(selected_eval.get("valid")),
+        "selected_plan": selected,
+        "selected_plan_id": selected,
+        "selected_version": selected,
+        "plan_id": selected,
+        "plan": selected_plan,
+        "experiment_plan": selected_plan,
+        "experimental_plan": selected_plan,
+        "hypothesis": pv("hypothesis"),
+        "variables": pv("variables"),
+        "controls": pv("controls"),
+        "steps": pv("steps"),
+        "experimental_steps": pv("steps"),
+        "procedure": pv("steps"),
+        "parameters": pv("parameters"),
+        "parameter_ranges": pv("parameters"),
+        "resources": pv("resources"),
+        "equipment": pv("resources"),
+        "equipment_materials": pv("resources"),
+        "materials": pv("resources"),
+        "schedule": pv("schedule"),
+        "timeline": pv("schedule"),
+        "time_cost": pv("schedule"),
+        "risks": pv("risks"),
+        "failure_modes": pv("risks"),
+        "risk_and_contingency": pv("risks"),
+        "evidence": audit.get("evidence"),
+        "sources": [e.get("source") for e in as_list(audit.get("evidence")) if isinstance(e, dict) and e.get("source")],
+        "evidence_locators": [e.get("locator") for e in as_list(audit.get("evidence")) if isinstance(e, dict) and e.get("locator")],
+        "confirmations": pv("confirmations"),
+        "expert_confirmations": pv("confirmations"),
+        "safety_ethics": pv("confirmations"),
+        "changes": pv("changes"),
+        "revisions": pv("changes"),
+        "change_log": pv("changes"),
+        "revision_history": pv("revision_history"),
+        "quality_gates": pv("quality_gates"),
+        "judgment_criteria": pv("judgment_criteria"),
+        "decision_criteria": pv("judgment_criteria"),
+        "uncertainty": [w["detail"] for w in audit["generated"]["warnings"]] + [str(x) for x in as_list(pv("assumptions")) if x],
+        "uncertainties": [w["detail"] for w in audit["generated"]["warnings"]] + [str(x) for x in as_list(pv("assumptions")) if x],
+        "validation": validation,
+        "audit": audit,
+        "comparison": validation.get("ranking"),
+        "candidate_comparison": validation.get("ranking"),
+        "feasible": bool(selected_eval.get("valid")),
+        "feasibility": {
+            "valid": bool(selected_eval.get("valid")),
+            "issues": selected_eval.get("counts", {}).get("issues"),
+            "warnings": selected_eval.get("counts", {}).get("warnings"),
+            "arithmetic": selected_eval.get("arithmetic"),
+        },
+        "hard_constraints": pv("hard_threshold_report"),
+        "hard_threshold_report": pv("hard_threshold_report"),
+        "total_cost": selected_eval.get("arithmetic", {}).get("total_cost"),
+        "cost": selected_eval.get("arithmetic", {}).get("total_cost"),
+        "total_duration_h": selected_eval.get("arithmetic", {}).get("total_duration_h"),
+        "duration_h": selected_eval.get("arithmetic", {}).get("total_duration_h"),
+        "score_local_audit": selected_eval.get("score"),
+        "version": VERSION,
+    }
+    if name in table:
+        return table[name]
+    for alias, value in table.items():
+        compact = re.sub(r"[^a-z0-9]", "", alias)
+        if compact and compact in re.sub(r"[^a-z0-9]", "", name):
+            return value
+    return None
+
+
 def make_result(
     case: Dict[str, Any],
     plan: Dict[str, Any],
     audit: Dict[str, Any],
     validation: Dict[str, Any],
+    selected_eval: Dict[str, Any],
 ) -> Dict[str, Any]:
-    issues = audit["summary"]["issues"]
-    status = "complete" if issues == 0 and audit["valid"] else "partial"
-    if audit.get("blocked"):
+    issues = selected_eval["counts"]["issues"]
+    status = "complete" if issues == 0 and selected_eval["valid"] else "partial"
+    if any(i.get("check") in {"budget", "time", "capacity", "deadline"} for i in selected_eval["issues"]):
         status = "blocked"
     uncertainties = [w["detail"] for w in audit["generated"]["warnings"]]
     uncertainties.extend(str(x) for x in as_list(plan.get("assumptions")) if x)
+    generated = audit.get("generated", {}) if isinstance(audit.get("generated"), dict) else {}
+
+    def rv(field: str) -> Any:
+        value = plan.get(field)
+        return generated.get(field) if value in (None, "", [], {}) else value
+
     result: Dict[str, Any] = {
         "case_id": case["case_id"],
         "task": "experimental-plan-design",
         "status": status,
-        "valid": audit["valid"],
-        "score_local_audit": audit["score_local_audit"],
+        "valid": bool(selected_eval.get("valid")),
+        "score_local_audit": selected_eval.get("score"),
         "selected_plan": validation["selected"],
+        "selected_evaluation": {
+            "id": selected_eval.get("id"),
+            "valid": selected_eval.get("valid"),
+            "counts": selected_eval.get("counts"),
+            "arithmetic": selected_eval.get("arithmetic"),
+        },
         "deliverables": {
             "plan": "plan.json",
             "validation": "validation.json",
             "comparison": "comparison.csv",
             "audit": "audit.json",
+            "bootstrap": "bootstrap.json",
         },
-        "counts": audit["summary"],
+        "counts": selected_eval.get("counts"),
         "routing": {
             "uncertainty": uncertainties,
             "needs_confirmation": as_list(plan.get("confirmations")),
-            "conflicts": [i["detail"] for i in audit["generated"]["issues"] if i.get("check") in {"budget", "time", "capacity", "deadline", "domain"}],
+            "conflicts": [i["detail"] for i in selected_eval["issues"] if i.get("check") in {"budget", "time", "capacity", "deadline", "domain"}],
         },
         "sources": [e.get("source") for e in as_list(audit.get("evidence")) if isinstance(e, dict) and e.get("source")],
-        "changes": as_list(plan.get("changes")),
-        "revision_history": as_list(plan.get("revision_history")),
+        "evidence": audit.get("evidence"),
+        "changes": as_list(rv("changes")),
+        "revision_history": as_list(rv("revision_history")),
         "experiment_plan": plan,
+        "hypothesis": rv("hypothesis"),
+        "variables": rv("variables"),
+        "controls": rv("controls"),
+        "steps": rv("steps"),
+        "parameters": rv("parameters"),
+        "resources": rv("resources"),
+        "schedule": rv("schedule"),
+        "risks": rv("risks"),
+        "confirmations": rv("confirmations"),
+        "quality_gates": rv("quality_gates"),
+        "judgment_criteria": rv("judgment_criteria"),
+        "hard_threshold_report": rv("hard_threshold_report"),
         "audit": audit,
         "validation": validation,
         "version": VERSION,
     }
     contract = case.get("output_contract")
+    fields: List[Any] = []
     if isinstance(contract, dict):
-        fields = contract.get("fields") or contract.get("required_fields") or []
-        for key in contract.keys():
-            result.setdefault(key, None)
-        for key in as_list(fields):
-            key_str = str(key)
-            if key_str not in result:
-                result[key_str] = None
-        mapping = {
-            "case_id": case["case_id"],
-            "status": status,
-            "plan": plan,
-            "validation": validation,
-            "audit": audit,
-            "selected_plan": validation["selected"],
-            "uncertainty": uncertainties,
-            "sources": result["sources"],
-            "changes": result["changes"],
-        }
-        for key in mapping:
-            if key in contract or key in as_list(fields):
-                result[key] = mapping[key]
+        fields = as_list(contract.get("fields") or contract.get("required_fields") or [])
+        fields = list(contract.keys()) + fields
     elif isinstance(contract, list):
-        for key in contract:
-            result.setdefault(str(key), None)
+        fields = list(contract)
+    for key in fields:
+        key_str = str(key)
+        result[key_str] = contract_value(key_str, case, plan, audit, validation, selected_eval)
     return result
 
 
@@ -805,7 +929,8 @@ def cmd_audit(args: argparse.Namespace) -> int:
     write_json(audit_path, main_audit)
     write_json(validation_path, validation)
     write_json(plan_path, selected_plan)
-    result = make_result(case, selected_plan, main_audit, validation)
+    selected_eval = all_evals[0]
+    result = make_result(case, selected_plan, main_audit, validation, selected_eval)
     write_json(result_path, result)
     print(json.dumps({
         "audit": str(audit_path), "validation": str(validation_path),
@@ -837,9 +962,12 @@ def cmd_verify_output(args: argparse.Namespace) -> int:
     for field in fields:
         if field not in result:
             errors.append(f"output_contract field missing: {field}")
-    audit = read_json(output / "audit.json", {})
-    if audit.get("summary", {}).get("issues") and result.get("status") == "complete":
-        errors.append("status=complete while audit has issues")
+    selected_eval = result.get("selected_evaluation") or {}
+    eval_issues = (selected_eval.get("counts") or {}).get("issues")
+    if eval_issues is None:
+        eval_issues = (read_json(output / "audit.json", {}).get("summary") or {}).get("issues")
+    if eval_issues and result.get("status") == "complete":
+        errors.append("status=complete while selected plan has issues")
     report = {"ok": not errors, "errors": errors, "checked": required, "version": VERSION}
     write_json(output / "output-check.json", report)
     print(json.dumps(report, ensure_ascii=False))
