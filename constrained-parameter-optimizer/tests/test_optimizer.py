@@ -148,6 +148,125 @@ def test_verify_checks_contract_presence():
         assert "uncertainty" in bdata["missing_contract_fields"]
 
 
+# --------------------------------------------------------------------------- #
+# Regression tests for the repair round (P0/P1/P2). Fixtures are the SYNTHETIC
+# case.example.json; they verify interface behaviour, never scientific results.
+# --------------------------------------------------------------------------- #
+def test_no_plan_never_completes_or_fabricates():
+    """P0-2/P0-3: run without an Agent plan must not complete or invent a plan."""
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td) / "work"
+        p, out = do_run(td=td)
+        assert p.returncode == 0, p.stderr
+        r = result_of(out)
+        assert r["status"] == "partial"
+        assert r["grounding_pending"] is True
+        assert r["plan"] == {}
+        assert "hypothesis" not in r["plan"]
+        assert not (work / "plan.json").exists(), "engine must not fabricate plan.json"
+        grounding = json.loads((work / "grounding_required.json").read_text(encoding="utf-8"))
+        assert grounding["status"] == "partial" and grounding["required_fields"]
+
+
+def test_empty_baseline_does_not_crash():
+    """P0-6: no baseline candidate must not take min() of an empty generator."""
+    with tempfile.TemporaryDirectory() as td:
+        case = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        case["candidate_plans"] = []
+        cp = Path(td) / "case.json"
+        cp.write_text(json.dumps(case, ensure_ascii=False), encoding="utf-8")
+        p, out = do_run(case=cp, td=td)
+        assert p.returncode == 0, p.stderr
+        r = result_of(out)
+        assert r["optimization"]["best_minimal_change"] is None
+        assert r["selected_point"] and r["selected_point"]["parameters"]
+
+
+def test_schema_properties_contract_not_false_success():
+    """P0-5: schema.properties output_contract must be read, empty must error."""
+    with tempfile.TemporaryDirectory() as td:
+        case = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        case["output_contract"] = {"schema": {"properties": {
+            "case_id": {}, "status": {}, "plan": {}, "custom_metric": {}}}}
+        cp = Path(td) / "schema.json"
+        cp.write_text(json.dumps(case, ensure_ascii=False), encoding="utf-8")
+        p = run("preflight", "--case", cp, "--work", Path(td) / "w")
+        assert p.returncode == 0, p.stderr
+        pf = json.loads((Path(td) / "w" / "preflight.json").read_text(encoding="utf-8"))
+        assert "custom_metric" in pf["output_contract_fields"]
+        # verify on a result missing custom_metric must fail, not silently pass
+        _, out = do_run(td=td)
+        v = run("verify", "--case", cp, "--result", out / "result.json")
+        assert v.returncode != 0
+        assert "custom_metric" in json.loads(v.stdout)["missing_contract_fields"]
+
+
+def test_empty_contract_is_explicit_error():
+    """P0-5: an empty field list must be an explicit error, never all([]) success."""
+    with tempfile.TemporaryDirectory() as td:
+        case = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        case["output_contract"] = {"fields": []}
+        cp = Path(td) / "case.json"
+        cp.write_text(json.dumps(case, ensure_ascii=False), encoding="utf-8")
+        p = run("preflight", "--case", cp, "--work", Path(td) / "w")
+        assert p.returncode != 0
+        pf = json.loads((Path(td) / "w" / "preflight.json").read_text(encoding="utf-8"))
+        assert pf["status"] == "error"
+
+
+def test_null_with_explanation_is_honest_placeholder():
+    """P0-4: null+explanation passes; unexplained null fails."""
+    with tempfile.TemporaryDirectory() as td:
+        rp = Path(td) / "result.json"
+        result = {"case_id": "x", "status": "partial", "plan": None,
+                  "validation": {"valid": True},
+                  "uncertainty": ["general note"], "changes": []}
+        rp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        bad = run("verify", "--case", EXAMPLE, "--result", rp)
+        bd = json.loads(bad.stdout)
+        assert bad.returncode != 0 and "plan" in bd["unexplained_null_contract_fields"]
+        result["uncertainty"].append("plan is null: material not readable yet")
+        rp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        good = run("verify", "--case", EXAMPLE, "--result", rp)
+        gd = json.loads(good.stdout)
+        assert good.returncode == 0
+        assert "plan" in gd["explained_null_contract_fields"]
+
+
+def test_rubric_empty_judgment_criteria_is_not_a_hit():
+    """P2-13: an empty judgment_criteria={} must not be reported as present."""
+    with tempfile.TemporaryDirectory() as td:
+        _, out = do_run(td=td)
+        v = run("verify", "--case", EXAMPLE, "--result", out / "result.json")
+        assert v.returncode == 0
+        data = json.loads(v.stdout)
+        assert data["rubric_hints_advisory"]["判读标准_judgment_criteria"] is False
+
+
+def test_real_rounds_are_recorded():
+    """P1-9: staged emits coarse + per-axis refine rounds, not a fixed round 1."""
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td) / "work"
+        p = run("optimize", "--case", EXAMPLE, "--work", work, "--strategy", "staged")
+        assert p.returncode == 0, p.stderr
+        rounds = json.loads((work / "optimization.json").read_text(encoding="utf-8"))["search"]["rounds"]
+        assert len(rounds) >= 2
+        assert rounds[0]["phase"] == "coarse"
+        assert any(r["phase"] == "refine" and r["added_points"] for r in rounds[1:])
+
+
+def test_run_is_byte_identical_on_repeat():
+    """Idempotency: same case twice yields byte-identical result.json."""
+    with tempfile.TemporaryDirectory() as td:
+        work, out = Path(td) / "work", Path(td) / "out"
+        p = run("run", "--case", EXAMPLE, "--work", work, "--output", out)
+        assert p.returncode == 0, p.stderr
+        first = (out / "result.json").read_bytes()
+        p = run("run", "--case", EXAMPLE, "--work", work, "--output", out)
+        assert p.returncode == 0, p.stderr
+        assert (out / "result.json").read_bytes() == first
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

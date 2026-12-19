@@ -2,7 +2,7 @@
 
 ## Ground truth
 
-The actual `/input/case.json`, `task.md` and provided files are the factual basis.
+The actual `/input/case.json`, `/input/task.md` and provided files are the factual basis.
 Do not reconstruct content from a wrong domain label or from memory. Open the
 real PDF/manual/table/image, locate the evidence (page, section, table, figure,
 field) and quote it.

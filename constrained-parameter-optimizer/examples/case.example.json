@@ -20,7 +20,7 @@
   "objective_directions": {"cost": "min"},
   "required_controls": ["SYNTH_CONTROL_PLACEHOLDER"],
   "candidate_plans": [
-    {"id": "SYNTH_V1", "parameters": {"PARAM_A": 1, "PARAM_B": 1}},
+    {"id": "SYNTH_V1", "is_baseline": true, "parameters": {"PARAM_A": 1, "PARAM_B": 1}},
     {"id": "SYNTH_V2", "parameters": {"PARAM_A": 2, "PARAM_B": 2}}
   ],
   "output_contract": {

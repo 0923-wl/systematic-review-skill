@@ -26,37 +26,61 @@ unknown functions are rejected. Dependencies between derived metrics are
 resolved by repeated passes. A formula that cannot be evaluated marks the point
 invalid (`derived_evaluation_failed:<name>`) rather than guessing a value.
 
-The response 口径 (unit/formula/method) is written into the plan's `variables`
-and `quality_gates`. Organizer price/booking numbers are scenario inputs; the
-plan never presents them as measured future responses or real vendor quotes.
+The response 口径 is written into `response_metrics[]`:
+`name / unit / definition / measurement / acceptable_variation / proxy_method /
+uncertainty / source_refs`. `judgment_criteria` attaches its rules to a concrete
+metric name. Organizer price/booking numbers are scenario inputs; the plan never
+presents them as measured future responses or real vendor quotes.
 
 ## D3 — Search strategy
 
+The engine implements exactly two deterministic strategies:
+
 - **exhaustive** when `grid_size <= MAX_ENUMERATION`: enumerate all points,
-  evaluate, filter by constraints, rank by objectives.
+  evaluate, filter by constraints, rank by objectives. One evaluation round.
 - **staged** otherwise: evaluate a coarse prefix, keep the best feasible point,
-  then refine each axis around that point. Recorded as round 1 with the sample
-  size; the stop criterion is "no improvement after staged refinement".
+  then refine each axis around that point. The stop criterion is "no
+  improvement after staged refinement".
+
+Sequential design and Bayesian optimisation are **human strategy notes only**
+in the plan — the engine does NOT implement them. Never claim a method the
+engine did not run.
+
+`search.rounds[]` records **real rounds**, not a fixed `round: 1`: exhaustive
+emits one round; staged emits coarse round 1 plus one refine round per axis.
+Each round carries `phase`, `axis`, `evaluated`, `cumulative_evaluated`,
+`cumulative_feasible` and `added_points` (the points supplemented in that
+round). Counts are logged at evaluation time, before final de-duplication.
 
 Ranking is lexicographic on the declared `objectives` (each with `min`/`max`
 direction from `objective_directions`). A second point, `best_minimal_change`,
 is chosen by fewest changed fields versus the baseline — this preserves the
 "minimal revision of the original plan" requirement without sacrificing
-feasibility. A Pareto frontier over the objective vectors is emitted for
-independent verification. The chosen point, initial points, evaluated count,
-feasible count and stop criterion are all in `search`.
+feasibility; when no baseline exists it is `null` instead of crashing.
+A Pareto frontier over the objective vectors is emitted for independent
+verification. The chosen point, initial points, evaluated count, feasible
+count and stop criterion are all in `search`.
 
 ## D4 — Cost and time trade-off
 
-Cost and duration are recomputed from steps/resources (Decimal arithmetic),
-compared with declared values and against `max_cost`/`budget` and
-`max_time_h`/`deadline_h`. Signed margins appear in `hard_threshold_report`;
-the Pareto frontier makes the response↔cost↔time trade-off explicit so a reviewer
+Cost and duration are recomputed from steps/resources (Decimal arithmetic).
+Both flat totals (`cost`, `duration_h`) and per-unit forms (`unit_cost * count`,
+`unit_h * count`) are supported. Non-numeric declared values are reported as
+warnings, never silently treated as a confident zero. Booking windows are
+checked for invalid ranges, overlap and over-capacity; these are audit issues.
+Thresholds `max_cost`/`budget` and `max_time_h`/`deadline_h` produce
+`signed_margins` in `hard_threshold_report` (non-negative = within threshold).
+The Pareto frontier makes the response↔cost↔time trade-off explicit so a reviewer
 can see how much response is given up to save cost/time. When objectives include
 both cost and response, the frontier is the evidence for the chosen compromise.
 
+`comparison_evidence` adds a same-case / same-caliber baseline-vs-optimised
+comparison (feasibility, metric deltas, objective vectors, source locators). It
+is internal evidence derived from the organizer-provided candidate plans — NOT
+a platform whiteboard and NOT a claim about the base Agent.
+
 ## Reproducibility
 
-Same `case.json` + same Skill version → same `optimization.json` (deterministic
-enumeration order, no randomness). A third party can rerun `optimizer.py run`
-and compare `result.json` byte-for-byte apart from enrichment.
+Same `/input/case.json` + same Skill version → same `/app/output/optimization.json` (deterministic
+enumeration order, no randomness). A third party can rerun `/skills/weekly-skill/scripts/optimizer.py run`
+and compare `/app/output/result.json` byte-for-byte apart from enrichment.
