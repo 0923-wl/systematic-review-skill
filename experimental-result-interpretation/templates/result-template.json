@@ -1,63 +1,101 @@
 {
-  "case_id": "<from case.json>",
+  "_notice": "示例骨架，非官方案例结果。所有示例值用通用名，规则本身与领域无关。",
+  "case_id": "示例编号",
   "status": "partial",
   "valid": true,
-  "interpretation": {
-    "trend": [
-      {
-        "claim": "<指标 + 方向 + 幅度>",
-        "interval": {"start_row": 1, "end_row": 50},
-        "baseline": {"value": 0, "method": "control | statistical_baseline"},
-        "fit": {"method": "OLS", "slope_per_step": 0, "r2": 0, "total_change": 0},
-        "threshold": {"source": "default_rule | case_provided", "robust_z": 3.5},
-        "locator": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>"}
+  "result": {
+    "summary": {
+      "trend": "趋势：示例句，带 [locator: 示例文件/工作表/列/行]。",
+      "anomaly": "异常：示例句，带 [locator: 示例文件/工作表/列/行]。",
+      "cause": "原因：示例句，带 [locator: 示例文件/工作表/列/行]。",
+      "verification": "复核：示例句，带 [locator: 示例文件/工作表/列/行]。",
+      "followup": "后续：示例句，带 [locator: 示例文件/工作表/列/行]。"
+    },
+    "metrics": {"tables": 0, "columns": 0, "trends": 0, "anomalies": 0, "causes": 0},
+    "trend": [{
+      "id": "trend-value",
+      "claim": "示例结论",
+      "interval": {"start_row": 2, "end_row": 10},
+      "baseline": {"value": 0, "method": "statistical_baseline_not_experimental_control"},
+      "fit": {"method": "OLS", "slope_per_step": 0, "r2": 0, "total_change": 0},
+      "locator": {"file": "示例文件", "sheet": "示例工作表", "column": "value", "rows": [2]},
+      "evidence": {
+        "locator": {"file": "示例文件", "sheet": "示例工作表", "column": "value", "rows": [2]},
+        "derivation": {"rule": "示例规则", "inputs": {"rows": [2], "values": [0]}, "result": {"z": 0}},
+        "threshold": {"value": 3.5, "source": "default_rule", "reference": "references/interpretation-rules.md#2"},
+        "basis": "E2"
       }
-    ],
-    "anomaly_points": [
-      {
-        "object": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>", "row": 12, "batch_or_channel": "<group>"},
-        "degree": {"robust_z": 0, "relative_deviation": 0},
-        "threshold": {"robust_z": 3.5, "iqr_k": 1.5},
-        "locator": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>", "row": 12}
+    }],
+    "anomaly_points": [{
+      "id": "anom-value-9",
+      "object": {"file": "示例文件", "sheet": "示例工作表", "column": "value", "row": 9, "batch_or_channel": {}},
+      "degree": {"robust_z": 0, "relative_deviation": 0, "absolute_deviation": 0},
+      "locator": {"file": "示例文件", "sheet": "示例工作表", "column": "value", "row": 9, "rows": [9]},
+      "interpretation": "示例：该行偏离基线，批次归属待确认。",
+      "evidence": {
+        "locator": {"file": "示例文件", "sheet": "示例工作表", "column": "value", "rows": [9]},
+        "derivation": {"rule": "median and robust z", "inputs": {"rows": [9], "values": [0]}, "result": {"z": 0}},
+        "threshold": {"value": 3.5, "source": "default_rule", "reference": "references/interpretation-rules.md#2"},
+        "basis": "E2"
       }
-    ],
-    "possible_causes": [
-      {
-        "id": "cause-1",
-        "label": "<候选原因>",
-        "evidence_strength": "strong | moderate | weak",
-        "support_evidence": [{"claim": "<主张>", "locator": {"file": "/input/...", "column": "<col>"}, "value": 0}],
-        "refuting_evidence": [{"claim": "<尚未排除的替代解释>"}],
-        "testability": "high | medium | low",
-        "correlation_not_causation": "<具体风险>",
-        "status": "candidate_needs_verification"
+    }],
+    "possible_causes": [{
+      "id": "cause-1",
+      "label": "示例候选",
+      "evidence_strength": "moderate",
+      "support_evidence": [{"claim": "示例主张", "locator": {"file": "示例文件", "column": "value"}}],
+      "refuting_evidence": [{"claim": "示例未排除解释", "status": "not_yet_excluded"}],
+      "testability": "high",
+      "correlation_not_causation": "示例：相关不等于因果，需判别实验。",
+      "status": "candidate_needs_verification",
+      "evidence": {
+        "locator": {"file": "示例文件", "column": "value"},
+        "derivation": {"rule": "示例规则", "inputs": {}, "result": {}},
+        "basis": "E2",
+        "caveat": {"confounder": "示例混杂项", "discriminating_test": "示例判别实验"}
       }
-    ],
-    "verification_steps": [
-      {
-        "id": "verify-1", "priority": "high | medium",
-        "checks": [
-          {"action": "回查原始单元格", "target_file": "/input/...", "sheet": "<sheet>", "column": "<col>", "rows": [12], "expected": "<可判定结果>", "executable": true}
-        ],
-        "purpose": "<验证哪个候选>"
-      }
-    ],
-    "followup_experiments": [
-      {"id": "follow-1", "change": "<具体改动>", "addresses": ["cause-1"], "expected": "<预期>", "priority": "high"}
-    ]
+    }],
+    "verification_steps": [{
+      "id": "verify-cause-1",
+      "priority": "medium",
+      "checks": [{"action": "回查原始记录单元格", "target_file": "示例文件", "sheet": "示例工作表", "column": "value", "rows": [9], "expected": "示例：数值与定位一致", "executable": true}],
+      "evidence": {"locator": {"file": "示例文件", "column": "value"}, "basis": "E2"}
+    }],
+    "followup_experiments": [{
+      "id": "follow-1",
+      "change": "示例：交叉批次重跑",
+      "addresses": ["cause-1"],
+      "expected": "示例：分离批次效应",
+      "priority": "high",
+      "evidence": {"locator": {}, "basis": "E3", "derivation": {"rule": "design option", "inputs": {}, "result": {}}}
+    }]
   },
-  "five_segments": "<same object as interpretation; duplicate for compatibility>",
-  "evidence": [{"source": "/input/...", "locator": {"file": "/input/...", "sheet": "<sheet>", "column": "<col>"}, "claim": "<主张>", "kind": "primary_data", "version": "as-provided"}],
-  "sources": "<same array as evidence>",
+  "five_segments": "与 result 中的五段同源，不复制摘要",
+  "evidence": [{"source": "示例文件", "locator": {"file": "示例文件", "column": "value"}, "claim": "示例主数据", "kind": "primary_data", "version": "as-provided"}],
   "six_elements": {
-    "hypothesis_and_variables": {"status": "from_case | pending_source_read", "content": "<goal>", "variables": []},
-    "controls": {"status": "pending_source_read", "declared": null, "note": "<对照类型与排除的混杂>"},
-    "equipment_and_material_batches": {"status": "partial", "group_dimensions": [], "unparsed_materials": []},
-    "time_and_cost": {"status": "not_provided", "declared": null},
-    "parameter_ranges": {"status": "observed_only", "ranges": []},
-    "risk_and_anomaly": {"status": "computed", "anomaly_count": 0, "group_shift_count": 0}
+    "hypothesis_and_variables": {"status": "bootstrap_from_case", "content": "示例目标"},
+    "controls": {"status": "pending_source_read", "declared": null},
+    "equipment_and_material_batches": {"status": "partial"},
+    "time_and_cost": {"status": "pending_source_read", "declared": null},
+    "parameter_ranges": {"status": "observed_only"},
+    "risk_and_anomaly": {"status": "computed"}
   },
-  "uncertainty": {"unresolved": [], "assumptions": [], "needs_confirmation": [], "conflicts": []},
+  "uncertainty": {
+    "unresolved": [],
+    "assumptions": ["示例假设"],
+    "needs_confirmation": ["示例：对照类型"],
+    "data_quality": {
+      "missing_values": [], "unit_conflict": [], "insufficient_replicates": [],
+      "control_missing": "absent_schema", "saturation_or_range": [], "dimension_missing": []
+    }
+  },
+  "thresholds": {"source": "default_rule", "mad_z": 3.5, "iqr_k": 1.5, "observed_keys": [], "applied_from": []},
   "changes": [],
-  "routing": {"status": "partial", "reason": "<诚实说明>", "conflicts": [], "output_contract_fields": []}
+  "reproducibility": {
+    "command": "python3 /skills/weekly-skill/scripts/interp_bootstrap.py --case /input/case.json --input-dir /input --work /app/work --output /app/output",
+    "deterministic_fields": ["derivation", "locator", "threshold", "anomaly_points", "paired_contrast", "data_quality"],
+    "canonical_sha256": null,
+    "generated_by": "interp_bootstrap.py"
+  },
+  "routing": {"status": "partial", "reason": "示例骨架，未做真实判读", "conflicts": [], "output_contract_fields": []}
 }

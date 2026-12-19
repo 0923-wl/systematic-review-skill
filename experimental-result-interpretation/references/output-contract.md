@@ -1,59 +1,57 @@
-# 输出契约字段定义
+# 输出契约字段字典（唯一事实源）
 
-`result.json` 必须保留 `case.json.output_contract.fields` 的全部字段（原键名不改），并至少提供下述判读字段。字段名compatible别名同时给出，便于不同评审脚本读取。
+result.json 保留 case.json 的 output_contract 全部原键与 case_id；未给出的字段不臆造。
 
-## 标识与状态
+## 顶层
 
-| 字段 | 类型 | 定义 |
-|-|-|-|
-| `case_id` | string | 与 `/input/case.json` 完全一致 |
-| `status` | enum | `complete` / `partial` / `blocked` |
-| `valid` | bool | 是否形成了可复核的判读结论 |
-| `routing` | object | `status`、`reason`、`conflicts`、`output_contract_fields` |
-
-## 契约主字段（`result`）
-
-`case.json.output_contract.fields` 中的主字段（通常是 `result`，也可能是 `interpretation`/`conclusion`/`answer`/`output`）**必须填充完整判读对象**，禁止留空 `{}` 或 `{"state":"pending_fill"}`。其值为五段结论 + `summary` + `six_elements` + `data_quality` + `thresholds`。审计器 `contract_main_field_populated`、`contract_main_has_five_segments` 会拦截空主字段。
-
-## 五段结论（`five_segments`，别名 `interpretation`）
-
-| 字段 | 内容 |
+| 字段 | 定义 |
 |-|-|
-| `trend[]` | `claim`、`interval`、`baseline`、`fit`、`threshold`、`locator` |
-| `anomaly_points[]` | `object{file,sheet,column,row,batch_or_channel}`、`degree{robust_z,relative_deviation,absolute_deviation}`、`threshold`、`locator{file,sheet,column,row,rows:[row]}`（须精确到行） |
-| `possible_causes[]` | `id`、`label`、`evidence_strength`、`support_evidence[]`、`refuting_evidence[]`、`testability`、`correlation_not_causation`、`status` |
-| `verification_steps[]` | `id`、`priority`、`checks[]{action,target_file,sheet,column,rows,expected,executable}` |
-| `followup_experiments[]` | `id`、`change`、`addresses[]`、`expected`、`priority` |
+| case_id / status / valid | 与输入一致；status 为 complete、partial 或 blocked |
+| routing | status、reason、conflicts（冲突唯一位置）、output_contract_fields |
+| result | 契约主字段，与五段同源：summary + metrics + 五段；绝不能留空 |
+| five_segments | 同一份五段结论 |
+| evidence / sources | 仅 primary_data 与 unparsed_material，不重复段内异常证据 |
+| six_elements | 六类要素；缺项写 not_provided 或 needs_confirmation |
+| uncertainty | unresolved、assumptions、needs_confirmation、data_quality（六标志唯一位置） |
+| thresholds | source、mad_z、iqr_k、observed_keys、applied_from、reference |
+| changes | from、to、reason、evidence、impact_on_scope |
+| reproducibility | command、deterministic_fields、canonical_sha256、generated_by |
 
-## 证据与要素
+已移除的顶层别名：interpretation、innovation_evidence、group_comparisons、data_quality。配对比较并入趋势段的 paired_contrast。
 
-| 字段 | 内容 |
+## 五段与证据卡
+
+每段每条结论带一个 evidence 对象：
+
+```
+evidence {
+  locator   : {file, sheet, column, rows:[精确行号]}      # 数值结论必填
+  derivation: {rule, inputs:{rows, values[<=20], ...}, result}  # 声称计算结果时必填
+  threshold : {value, source, reference}                   # 阈值判定时必填
+  basis     : E1 | E2 | E3 | E4
+  caveat    : {confounder, discriminating_test}            # 仅原因候选必填
+}
+```
+
+| 段 | 内容 |
 |-|-|
-| `evidence[]` / `sources[]` | `source`、`locator`（异常证据精确到行）、`claim`、`kind`、`version` |
-| `six_elements` | `hypothesis_and_variables`、`controls`、`equipment_and_material_batches`、`time_and_cost`、`parameter_ranges`、`risk_and_anomaly` |
-| `data_quality` | `missing_values[]`、`unit_conflict[]`、`insufficient_replicates[]`、`control_missing`、`saturation_or_range[]`、`conflicts[]`、`dimension_missing[]` |
-| `thresholds` | `source`（`default_rule`/`case_provided`）、`mad_z`、`iqr_k`、`provided[]` |
-| `innovation_evidence` | `anomaly_dimension_binding`、`robust_dual_threshold`、`cause_ranking`、`executable_checklist`、`exception_awareness`、`coverage` |
-| `group_comparisons[]` | 双分组维度配对比较：`measure`、`factor_a`、`factor_b`、`levels[]`、`median_difference`、`direction_consistency`、`per_stratum[]`、`deviant_strata[]` |
-| `uncertainty` | `unresolved[]`、`assumptions[]`、`needs_confirmation[]`、`conflicts[]`、`data_quality_flags` |
-| `changes[]` | `from`、`to`、`reason`、`evidence`、`impact_on_scope` |
+| trend | claim、interval、baseline、fit、locator、evidence、可选 paired_contrast |
+| anomaly_points | id、object{file,sheet,column,row,batch_or_channel}、degree、locator（行级）、evidence |
+| possible_causes | id、label、evidence_strength、support_evidence、refuting_evidence、testability、correlation_not_causation、status、evidence.caveat |
+| verification_steps | id、priority、checks[]{action,target_file,sheet,column,rows,expected,executable}、evidence |
+| followup_experiments | id、change、addresses、expected、priority、evidence |
+
+契约主字段的 summary 为五句带 locator 指针的中文短句：trend、anomaly、cause、verification、followup 各一句。
 
 ## locator 约定
 
-```json
-{"file": "/input/.../workbook.xlsx", "sheet": "Sheet1",
- "column": "OD600", "rows": [4, 7, 12],
- "page": 3, "figure": "Fig.2"}
+文件写输入目录下的真实路径；表格给工作表与列；行号用 rows 数组精确到单元格；XLSX 多字母列另给 column_letter；文本与论文给页码、章节、表名或图号。禁止指向不存在的 field，禁止 "material not provided" 一类占位。
+
+## 状态判定（逐字规则）
+
 ```
-
-- 文件用输入目录下的真实相对/绝对路径；不要写"数据文件"这类泛称。
-- 表格必须给 sheet 与列；文本/论文给页码、章节、表名或图号。
-- 版本写 `as-provided` 或材料中的真实版本号；不得虚构版本。
-
-## 状态判定
-
-- `complete`：五段齐全、证据定位完整、契约主字段已填充、无审计 issue，且科学判断已由真实材料补足。
-- `partial`：五段结构已形成但科学判断尚未补足、存在审计 issue、材料未解析或关键字段未填。确定性初稿默认 `partial`，这是诚实的。
-- `blocked`：无法读取任何真实数据，或输入材料根本缺失。
-
-部分结果必须写清限制；不得把 `partial` 包装成 `complete`。
+status=complete：仅当①五段全部非空；②每条数值结论的 `locator` 指向真实存在的文件与行；③`derivation` 与 `threshold.source` 齐全；④原因候选均带 `caveat` 且强度有序；⑤`refinement.json` 中所有 `pending_source_read` 槽位已由真实材料补足；⑥审计 `issues=0` 且 `output-check.json.ok=true`。
+status=partial：确定性初稿默认值；或上述任一条件未满足。必须写清限制与未决项。
+status=blocked：输入目录下没有任何可解析的真实数据文件，也无替代数据源。
+模型只能在补丁中**请求** `complete`；最终状态由脚本闸门决定。
+```
