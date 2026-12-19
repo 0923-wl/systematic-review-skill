@@ -1,0 +1,50 @@
+{
+  "name": "deck-spec",
+  "version": "1.0.0",
+  "purpose": "可复用的页级大纲/演示规格模板：写作者只填真实内容，脚本负责机检与渲染",
+  "required_top_level": ["mode", "presentation_meta", "slides"],
+  "top_level": {
+    "mode": "from_template | adapt_existing | from_scratch（由 init 依据真实模板体检推断）",
+    "template_rel": "来自 /input 的真实 .pptx/.potx 相对路径",
+    "presentation_meta": {
+      "case_id": "逐字复制 /input/case.json",
+      "goal_statement": "本次汇报要解决的问题",
+      "audience_type": "group_meeting | thesis_defense | grant_review | conference_talk | cross_disciplinary",
+      "target_duration_min": "case 指定时长",
+      "target_slide_count": "case 指定页数",
+      "selection_rationale": "保留什么、删掉/挪进备用页什么、为什么"
+    },
+    "slides": ["见 slide_fields"],
+    "qa_prep": ["见 qa_fields"],
+    "uncertainties": ["未报告/无法判断/冲突项"],
+    "limitations": ["适用范围与人工接管位置"]
+  },
+  "slide_fields": {
+    "slide_number": "页序",
+    "layout_index": "必须取自 template-inventory.json 的真实布局索引",
+    "narrative_role": "problem | method | evidence | conclusion | limitation",
+    "title": "一句话结论式行动标题，全稿唯一，<=100 字符",
+    "claim": "本页主张（与标题一致或更具体）",
+    "bullets": "<=5 条可讲述短语，每条 <=2 行，数值逐字来自材料",
+    "images": "[{source_rel, figure_id, caption}] 只能是真实图片资产",
+    "figure_kind": "data | schematic | concept | table | formula",
+    "evidence_type": "experimental | derived | conceptual | background",
+    "speaker_notes": "过渡 + 强调点 + 被追问时的补充证据；与页面要点 Jaccard <= 0.72",
+    "duration_min": "逐页时长，总和与 target_duration_min 相差 <=25%",
+    "sources": "[{source_rel, locator, quote, figure_id, unit, condition, evidence_strength}]",
+    "uncertainty_note": "本页不确定项",
+    "is_backup": "true 表示备用页，不计入主体页数"
+  },
+  "qa_fields": {
+    "question": "高概率追问",
+    "answer": "与材料一致的一贯口径",
+    "ref_slide_no": "关联主体页",
+    "backup_slide_no": "备用页",
+    "locator": "补充证据定位符"
+  },
+  "honesty_rules": [
+    "不得编造数值、单位、图号、定位符、引语或实测值",
+    "缺失写 not_reported；不把示意图当实验数据；不把他人结果当本文结果",
+    "技术检查只证明可打开/可编辑/可回溯，不认证科学或汇报质量"
+  ]
+}

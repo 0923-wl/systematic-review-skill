@@ -1,0 +1,41 @@
+{
+  "_note": "EXAMPLE ONLY: field shape demonstration, not a formal case answer",
+  "mode": "from_scratch",
+  "template_rel": null,
+  "presentation_meta": {
+    "case_id": "EXAMPLE-INTERFACE-ONLY",
+    "goal_statement": "EXAMPLE: 说明页级规格的字段形状",
+    "audience_type": "group_meeting",
+    "target_duration_min": 12,
+    "target_slide_count": 6,
+    "selection_rationale": "EXAMPLE: 保留主线必需页，细节下沉到备注"
+  },
+  "slides": [
+    {
+      "slide_number": 1, "layout_index": 0, "narrative_role": "problem",
+      "title": "EXAMPLE: 一句话结论式行动标题", "claim": "EXAMPLE: 本页主张",
+      "bullets": ["EXAMPLE: 可讲述短语 1", "EXAMPLE: 可讲述短语 2"],
+      "images": [], "figure_kind": "", "evidence_type": "",
+      "speaker_notes": "EXAMPLE: 过渡句；强调点；如果被追问，补充证据在 ...",
+      "duration_min": 2.0,
+      "sources": [{"source_rel": "paper.md", "locator": "L1-L2", "quote": "EXAMPLE: 材料原文短引",
+                   "figure_id": "", "unit": "", "condition": "", "evidence_strength": "direct"}],
+      "uncertainty_note": "", "is_backup": false
+    },
+    {
+      "slide_number": 2, "layout_index": 0, "narrative_role": "method",
+      "title": "EXAMPLE: 方法页也必须写成结论", "claim": "EXAMPLE: 方法主张",
+      "bullets": ["EXAMPLE: 流程要点"], "images": [],
+      "figure_kind": "schematic", "evidence_type": "conceptual",
+      "speaker_notes": "EXAMPLE: 从问题过渡到做法；强调约束；被追问时的补充证据位置",
+      "duration_min": 2.0,
+      "sources": [{"source_rel": "paper.md", "locator": "L3-L4", "quote": "EXAMPLE: 材料原文短引",
+                   "figure_id": "", "unit": "", "condition": "", "evidence_strength": "direct"}],
+      "uncertainty_note": "", "is_backup": false
+    }
+  ],
+  "qa_prep": [{"question": "EXAMPLE: 高概率追问", "answer": "EXAMPLE: 与材料一致的一贯口径",
+               "ref_slide_no": 2, "backup_slide_no": 7, "locator": "paper.md#L3-L4"}],
+  "uncertainties": ["EXAMPLE: 未报告项"],
+  "limitations": ["EXAMPLE: 示例文件，不含正式案例结果"]
+}

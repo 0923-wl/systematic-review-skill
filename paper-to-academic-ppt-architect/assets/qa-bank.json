@@ -1,0 +1,14 @@
+{
+  "purpose": "可复用的学术汇报追问预案类型库；每条回答都必须绑定材料中的真实定位符",
+  "categories": [
+    {"type": "mechanism", "question_stub": "机制为什么成立？是否有替代解释？", "backup_evidence": "方法段落 + 机制图图注"},
+    {"type": "data_statistics", "question_stub": "样本量、误差线、显著性与单位是什么？", "backup_evidence": "Figure/Table 原始图注 + 统计说明"},
+    {"type": "baseline", "question_stub": "对照基线是谁的工作？本文结果与他人结果如何区分？", "backup_evidence": "相关工作段落 + 对照实验表"},
+    {"type": "limitation", "question_stub": "结论适用条件与外推边界是什么？", "backup_evidence": "Discussion/Limitations 段落"}
+  ],
+  "rules": [
+    "至少准备 3-5 条高概率追问，覆盖机制、数据/统计、对照基线、局限",
+    "每条绑定 ref_slide_no、backup_slide_no 与 locator",
+    "回答口径不得超出材料，未报告写 not_reported"
+  ]
+}

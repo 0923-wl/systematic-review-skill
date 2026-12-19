@@ -1,0 +1,2 @@
+﻿slide_no,claim,narrative_role,source_rel,locator,quote,snap_level,quote_matched,figure_id,unit,condition,evidence_strength,evidence_index
+1,EXAMPLE: 在 25 °C 下需受控评估催化剂 A,problem,paper.md,L1-L2,EXAMPLE: 逐字摘自材料的原文短引,L1_exact,true,Figure 1,°C,25 °C,direct,1

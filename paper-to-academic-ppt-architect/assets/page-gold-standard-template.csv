@@ -1,0 +1,2 @@
+﻿slide_no,action_title,narrative_role,claim,bullets,figure_ids,locators,snap_level,evidence_pass,uncertainty_note,is_backup
+1,EXAMPLE: 在 25 °C 下需受控评估催化剂 A,problem,"EXAMPLE: 条件缺失导致结论不可比","[""EXAMPLE 要点 1""]","[""Figure 1""]","[""paper.md#L1-L2""]",L1_exact,true,EXAMPLE 模板行：非正式案例答案,false

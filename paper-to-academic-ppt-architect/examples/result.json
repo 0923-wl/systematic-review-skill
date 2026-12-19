@@ -1,0 +1,15 @@
+{
+  "_note": "EXAMPLE ONLY: illustrates the output shape; no official case result is included",
+  "case_id": "EXAMPLE-INTERFACE-ONLY",
+  "status": "partial",
+  "editable_source": {"path": "/app/output/academic-presentation.pptx", "format": "pptx", "engine": "EXAMPLE", "editable": true, "note": "示意字段形状"},
+  "export_artifact": {"path": "/app/output/academic-presentation.pdf", "format": "pdf", "png_previews": [], "note": "示意；真实运行由 render_previews 生成"},
+  "content_map": [{"element": "slide:1:EXAMPLE", "locator": "paper.md#L1-L2", "quote": "EXAMPLE", "snap_level": "L1_exact", "figure_id": "", "unit": "", "condition": "", "evidence_strength": "direct"}],
+  "compliance_checks": [{"rule": "EXAMPLE: 门禁规则", "measured": {"checked": 1, "missing": []}, "pass": true, "score_points": ["P01"], "breakthrough": ["B1"]}],
+  "exceptions": ["EXAMPLE: 示意图，不含真实运行异常"],
+  "limitations": ["EXAMPLE ONLY - 非正式案例答案；技术检查不认证科学或汇报质量"],
+  "uncertainties": [],
+  "sources": [],
+  "change_log": [],
+  "output_contract": ["case_id", "status", "editable_source", "export_artifact", "content_map", "compliance_checks", "exceptions"]
+}

@@ -1,0 +1,10 @@
+{
+  "case_id": "EXAMPLE-INTERFACE-ONLY",
+  "task_instruction": "Synthetic interface example only; the evaluation supplies the real cases.",
+  "output_contract": ["case_id", "status", "editable_source", "export_artifact", "content_map", "compliance_checks", "exceptions"],
+  "audience": "group_meeting",
+  "time_budget_minutes": 12,
+  "slide_count_target": 6,
+  "source": {"title": "Synthetic example paper", "doi": null},
+  "note": "EXAMPLE ONLY - not an official case, whiteboard or answer"
+}
