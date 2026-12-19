@@ -265,6 +265,33 @@ def audit(case, spec, index, inv, pptx_meta, render, result, run_meta=None):
                 "reusable_assets": run_meta.get("assets", 0), "ablation_probes": run_meta.get("probes", 0),
                 "change_log": len(run_meta.get("change_log", [])), "qa_items": len(as_list(spec.get("qa_prep"))),
                 "boundary_violations": boundary_guard(result, spec)},
+        "G19": {"seed_units_selected": (run_meta.get("seed") or {}).get("units_selected", 0),
+                "seed_status": (run_meta.get("seed") or {}).get("status"),
+                "pages_with_verbatim_quote": len(set(r["slide_no"] for r in rows if r["quote_matched"])),
+                "slides": len(slides), "numeric_coverage": nums["coverage"],
+                "model_authoring_steps_required": run_meta.get("model_steps", 3)},
+        "G20": {"directions_described": (run_meta.get("innovation") or {}).get("directions", 0),
+                "features_measured": (run_meta.get("innovation") or {}).get("features", 0),
+                "direction_evidence_file": (run_meta.get("innovation") or {}).get("direction_evidence", ""),
+                "method_notes": (run_meta.get("innovation") or {}).get("method_notes", "")},
+        "G21": {"ablation_status": (run_meta.get("innovation") or {}).get("ablation_status", ""),
+                "ablation_file": (run_meta.get("innovation") or {}).get("method_ablation", ""),
+                "same_input_fields": len((run_meta.get("innovation") or {}).get("same_input", {})),
+                "boundary_violations": boundary_guard(result, spec)},
+        "G22": {"qa_items": len(as_list(spec.get("qa_prep"))),
+                "bound_to_slide": sum(1 for q in as_list(spec.get("qa_prep"))
+                                      if isinstance(q, dict) and q.get("ref_slide_no")),
+                "bound_to_locator": sum(1 for q in as_list(spec.get("qa_prep"))
+                                        if isinstance(q, dict) and norm(q.get("locator", "")))},
+        "G23": {"master_present": tmpl["master_present"], "layouts_available": len(tmpl["layout_indices_available"]),
+                "layouts_used": len(tmpl["layout_indices_used"]), "theme_colors": len(tmpl["theme_colors"]),
+                "declared_fonts": len(declared_fonts), "footer_placeholders": tmpl["footer_placeholders"],
+                "font_risks_recorded": isinstance(render.get("font_risks", []), list),
+                "font_risks": len(as_list(render.get("font_risks")))},
+        "G24": {"mirror_path": (run_meta.get("mirror") or {}).get("path", ""),
+                "mirror_matches": (run_meta.get("mirror") or {}).get("matches", False),
+                "output_sha256_recorded": len(run_meta.get("output_sha256") or {}),
+                "repro_manifest": bool(run_meta.get("repro_manifest"))},
     }
 
     checks = {
@@ -291,6 +318,24 @@ def audit(case, spec, index, inv, pptx_meta, render, result, run_meta=None):
         "G17": len(as_list(uncertainties)) > 0 or len(exceptions) > 0,
         "G18": bool(run_meta.get("repro_manifest")) and run_meta.get("docs", 0) >= 5
                and run_meta.get("assets", 0) >= 3 and not boundary_guard(result, spec),
+        "G19": (run_meta.get("seed") or {}).get("units_selected", 0) > 0
+               and bool(rows) and sum(1 for r in rows if r["quote_matched"]) >= len(slides)
+               and nums["coverage"] >= 0.99,
+        "G20": (run_meta.get("innovation") or {}).get("directions", 0) >= 6
+               and (run_meta.get("innovation") or {}).get("features", 0) >= 24
+               and bool((run_meta.get("innovation") or {}).get("direction_evidence")),
+        "G21": (run_meta.get("innovation") or {}).get("ablation_status") ==
+               "internal_deterministic_control_not_platform_baseline"
+               and bool((run_meta.get("innovation") or {}).get("method_ablation"))
+               and not boundary_guard(result, spec),
+        "G22": len(as_list(spec.get("qa_prep"))) >= 3
+               and measured["G22"]["bound_to_slide"] >= 3
+               and measured["G22"]["bound_to_locator"] >= 3,
+        "G23": not tmpl["invalid_layout_indices"] and isinstance(render.get("font_risks", []), list)
+               and (tmpl["master_present"] or not tmpl["template_required"]),
+        "G24": bool((run_meta.get("mirror") or {}).get("matches"))
+               and (run_meta.get("output_sha256") or {}) != {}
+               and bool(run_meta.get("repro_manifest")),
     }
 
     gates = []

@@ -35,18 +35,18 @@ STATUS_ENUM = ["ok", "partial", "unable", "input_error"]
 # 16 scoring points of the 100-point rubric.  Each is wired to a gate and to a
 # deliverable in references/scoring-map.md; nothing here is a claimed score.
 SCORING_POINTS = [
-    ("P01", "实际效果/任务完成度", 15, "G03,G04,G05", "主线成立、页序可讲、模板内可交付"),
+    ("P01", "实际效果/任务完成度", 15, "G03,G04,G05,G19", "主线成立、页序可讲、模板内可交付"),
     ("P02", "实际效果/结果正确性", 15, "G08,G09,G10,G11", "数字单位方法名、图表编号、示意图与实验数据区分"),
-    ("P03", "实际效果/结果完整性", 5, "G06,G13,G14,G16", "主线必需页与六类要素齐全"),
-    ("P04", "实际效果/结果可核验性", 5, "G01,G02,G12,G16", "页级金标准、源文件与导出件、逐页回溯"),
-    ("P05", "使用增益/质量增益", 15, "G04,G06,G12,G14", "同输入同模板同版本下页级正确性与版面合规"),
-    ("P06", "使用增益/效率增益", 5, "G05,G17", "端到端步数/耗时与人工修改页数下降"),
-    ("P07", "使用增益/增益可验证性", 5, "G17,G18", "公平对照条件与可复跑记录"),
-    ("P08", "创新增益/新增能力", 5, "G10,G12,G13,G14", "页级图表定位、占位符约束排版、备注分离生成"),
-    ("P09", "创新增益/方法改进", 5, "G04,G07,G15", "主线抽取、页结构映射、图表对齐、备注生成"),
-    ("P10", "创新增益/创新证据", 5, "G18", "相对通用工具/手工流程/相邻课题的边界与消融"),
-    ("P11", "可靠体验/调用与易用性", 3, "G01,G02", "正确触发、按说明跑出可编辑 PPT"),
-    ("P12", "可靠体验/运行稳定性", 4, "G16,G17", "不同论文/模板/重复运行不崩版"),
+    ("P03", "实际效果/结果完整性", 5, "G06,G13,G14,G16,G22", "主线必需页与六类要素齐全"),
+    ("P04", "实际效果/结果可核验性", 5, "G01,G02,G12,G16,G24", "页级金标准、源文件与导出件、逐页回溯"),
+    ("P05", "使用增益/质量增益", 15, "G04,G06,G12,G14,G23", "同输入同模板同版本下页级正确性与版面合规"),
+    ("P06", "使用增益/效率增益", 5, "G05,G17,G19", "端到端步数/耗时与人工修改页数下降"),
+    ("P07", "使用增益/增益可验证性", 5, "G17,G18,G20,G21", "公平对照条件与可复跑记录"),
+    ("P08", "创新增益/新增能力", 5, "G10,G12,G13,G14,G19,G22,G23", "页级图表定位、占位符约束排版、备注分离生成"),
+    ("P09", "创新增益/方法改进", 5, "G04,G07,G15,G19", "主线抽取、页结构映射、图表对齐、备注生成"),
+    ("P10", "创新增益/创新证据", 5, "G18,G20,G21", "相对通用工具/手工流程/相邻课题的边界与消融"),
+    ("P11", "可靠体验/调用与易用性", 3, "G01,G02,G24", "正确触发、按说明跑出可编辑 PPT"),
+    ("P12", "可靠体验/运行稳定性", 4, "G16,G17,G23,G24", "不同论文/模板/重复运行不崩版"),
     ("P13", "可靠体验/异常处理", 3, "G17", "缺图/图片公式/加密/占位符不足/缺字体/超页"),
     ("P14", "生态贡献/文档完整性", 3, "G18", "说明、依赖、模板要求、示例、范围、限制、维护"),
     ("P15", "生态贡献/资源可复用性", 4, "G18", "Skill、模板、页级大纲、证据映射表、金标准"),
@@ -55,12 +55,12 @@ SCORING_POINTS = [
 
 # Six official breakthrough directions.
 BREAKTHROUGH = [
-    ("B1", "论文主线提取", "G03,G04", "storyline-rules.md / deck-spec.json narrative_role"),
-    ("B2", "页结构与信息分层", "G05,G06,G07", "deck-spec.json slides[] + density gate"),
-    ("B3", "图表引用与证据保留", "G08,G09,G10,G11,G12", "slide-evidence-map.csv + 5-level quote snap"),
-    ("B4", "讲解逻辑与备注", "G13", "speaker-notes.md + Jaccard anti-echo gate"),
-    ("B5", "模板约束与版面适配", "G14,G15", "template-inventory.json + master/layout reuse"),
-    ("B6", "导出渲染与可编辑性", "G16", "pptx + PDF/PNG previews + font/render record"),
+    ("B1", "论文主线提取", "G03,G04,G19", "storyline-rules.md / ESS role-ranked page plan"),
+    ("B2", "页结构与信息分层", "G05,G06,G07,G20", "deck-spec.json slides[] + DED density descriptors"),
+    ("B3", "图表引用与证据保留", "G08,G09,G10,G11,G12,G19", "slide-evidence-map.csv + 5-level quote snap"),
+    ("B4", "讲解逻辑与备注", "G13,G22", "speaker-notes.md + Jaccard anti-echo + Q&A binding"),
+    ("B5", "模板约束与版面适配", "G14,G15,G23", "template-inventory.json + master/layout reuse"),
+    ("B6", "导出渲染与可编辑性", "G16,G24", "pptx + PDF/PNG previews + font/render + mirror"),
 ]
 
 # Mechanical gates. "measured" is always a number or a literal finding, never
@@ -84,6 +84,12 @@ GATES = [
     ("G16", "可编辑 PPTX + 真实渲染预览 + 字体/版本记录", "P03,P04,P12"),
     ("G17", "异常识别与诚实降级、运行效率记录", "P06,P07,P12,P13"),
     ("G18", "文档/可复用资源/复跑记录/创新消融边界", "P07,P10,P14,P15,P16"),
+    ("G19", "ESS 证据种子：页面文字逐字接地且零写作可交付", "P01,P08,P09"),
+    ("G20", "DED 六方向特征量运行时实测", "P07,P10"),
+    ("G21", "IMA 同输入内部方法消融且标明非平台基线", "P07,P10"),
+    ("G22", "追问预案绑定页号与证据定位", "P03,P08"),
+    ("G23", "真实母版/布局/主题/页脚复用记录与字体风险", "P05,P08,P12"),
+    ("G24", "契约镜像 /app/outputs/result.json 与复跑 sha 一致", "P04,P11,P12"),
 ]
 
 ROLE_SEQUENCE = ["problem", "method", "evidence", "conclusion", "limitation"]

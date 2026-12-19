@@ -1,7 +1,7 @@
 {
   "name": "deck-spec",
-  "version": "1.0.0",
-  "purpose": "可复用的页级大纲/演示规格模板：写作者只填真实内容，脚本负责机检与渲染",
+  "version": "2.0.0",
+  "purpose": "可复用的页级大纲/演示规格模板：ESS 从真实文本单元合成完整规格，写作者只做可选精修，脚本负责机检与渲染",
   "required_top_level": ["mode", "presentation_meta", "slides"],
   "top_level": {
     "mode": "from_template | adapt_existing | from_scratch（由 init 依据真实模板体检推断）",
@@ -17,7 +17,8 @@
     "slides": ["见 slide_fields"],
     "qa_prep": ["见 qa_fields"],
     "uncertainties": ["未报告/无法判断/冲突项"],
-    "limitations": ["适用范围与人工接管位置"]
+    "limitations": ["适用范围与人工接管位置"],
+    "_seed": "ESS 元数据（method / units_selected / role_sequence / rules / sha256 / honesty）；init 自动写入"
   },
   "slide_fields": {
     "slide_number": "页序",

@@ -68,3 +68,28 @@
 2. **增益可验证的公平对照字段**：把 case_id、输入 sha256、模板 sha256、软件版本、布局索引、
    页数上限、听众与时长写进 `repro-manifest.json` 与 `gain-report.json`，让组织方的白板对照可对齐；
    本作品只报绝对指标，不编造基线数字（G18/P07/P10）。
+
+## v2：方向的特点如何被实测（DED）与方法创新（ESS / IMA）
+
+前六节写的是「方法 → 门禁 → 产物」；`scripts/deck_innovation.py` 再补一层
+**方向特征量**，让每个方向在运行时有 4 个可复核的实测值，写入 `direction-evidence.json`：
+
+| 方向 | 4 个特征量 | 特征说明文件 |
+|---|---|---|
+| B1 | 角色覆盖率 / 单调序 / 证据锚定率 / 主-支撑配比 | `references/direction-features.md` |
+| B2 | 唯一行动标题 / 均值要点数 / 均值词数 / 超密页数 | 同上 |
+| B3 | 数值接地率 / 引语精确率 / 四元组覆盖率 / 示意图冒充数 | 同上 |
+| B4 | 备注覆盖率 / 最大 Jaccard / 功能标记最弱覆盖 / Q&A 绑定数 | 同上 |
+| B5 | 母版复用 / 非法布局数 / 主题色数 / 超长标题数 | 同上 |
+| B6 | 可编辑性 / PNG 数 / office 渲染标志 / 备注页数 | 同上 |
+
+- **ESS 证据种子规格合成**（G19）：`init` 从真实文本单元按角色线索与数值/单位/图号信号排序，
+  一单元一页，标题/要点/引语/数值/图号/定位符逐字搬运，功能备注与 Q&A 自动生成；
+  `deck-spec.json` 直接完整可用，模型精修是可选的。`seedcheck` 是零写作端到端证明。
+- **IMA 同输入内部方法消融**（G21）：同 case/输入 sha256/模板/页数上限下对照
+  「段落顺序切块」与「结构重写」的 6 个方向特征差，写 `method-ablation.json`，
+  明确 `internal_deterministic_control_not_platform_baseline`，不冒充组织方白板。
+- **契约镜像**（G24）：`/app/outputs/result.json` 与主结果一致，由 `verify` 复核。
+
+方法创新的因果链、相对已有方案的边界与 16 个评分点的闭合回路见 `METHOD.md`
+与 `references/innovation.md`。

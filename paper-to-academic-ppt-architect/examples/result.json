@@ -11,5 +11,10 @@
   "uncertainties": [],
   "sources": [],
   "change_log": [],
+  "ess_seed": {"status": "EXAMPLE", "units_selected": 0, "note": "示意；真实值由 ESS 从真实文本单元合成"},
+  "direction_evidence": "direction-evidence.json",
+  "method_ablation": "method-ablation.json",
+  "method_notes": "METHOD-NOTES.md",
+  "innovation_summary": {"directions": 6, "features": 24, "note": "EXAMPLE shape only"},
   "output_contract": ["case_id", "status", "editable_source", "export_artifact", "content_map", "compliance_checks", "exceptions"]
 }

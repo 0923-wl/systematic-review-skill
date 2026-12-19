@@ -86,8 +86,16 @@ def fixture():
                  "template_rel": "template.pptx"}
     render = {"office_render": True, "pdf": "deck.pdf", "png": ["p1.png"], "engine": "libreoffice+fitz",
               "font_risks": [], "notes": []}
-    run_meta = {"repro_manifest": True, "docs": 12, "assets": 6, "probes": 12,
-                "change_log": ["fixture"], "failure_modes": ["no_text_layer"], "model_steps": 3}
+    run_meta = {"repro_manifest": True, "docs": 12, "assets": 6, "probes": 18,
+                "change_log": ["fixture"], "failure_modes": ["no_text_layer"], "model_steps": 2,
+                "seed": {"status": "seeded", "units_available": 5, "units_selected": 5, "slides": 5},
+                "innovation": {"directions": 6, "features": 24,
+                               "direction_evidence": "direction-evidence.json",
+                               "method_ablation": "method-ablation.json",
+                               "method_notes": "METHOD-NOTES.md",
+                               "ablation_status": "internal_deterministic_control_not_platform_baseline"},
+                "mirror": {"path": "/app/outputs/result.json", "matches": True},
+                "output_sha256": {"direction-evidence.json": "abc"}}
     return dict(case=case, spec=spec, index=index, inv=inv, pptx_meta=pptx_meta,
                 render=render, result=result, run_meta=run_meta)
 
@@ -143,6 +151,18 @@ def main():
           lambda g: (g["pptx_meta"].update({"editable": False}), g["render"].update({"png": []})))
     probe("A12", "技术检查认证科学质量（越界声明）", "G18",
           lambda g: g["result"].update({"claim": "技术检查认证科学质量"}))
+    probe("A13", "ESS 种子缺失", "G19",
+          lambda g: g["run_meta"].update({"seed": {"status": "no_usable_text_units", "units_selected": 0}}))
+    probe("A14", "DED 方向特征量缺失", "G20",
+          lambda g: g["run_meta"]["innovation"].update({"features": 0, "direction_evidence": ""}))
+    probe("A15", "内部消融冒充平台基线", "G21",
+          lambda g: g["run_meta"]["innovation"].update({"ablation_status": "platform_baseline"}))
+    probe("A16", "Q&A 未绑定页号与定位", "G22",
+          lambda g: g["spec"].update({"qa_prep": []}))
+    probe("A17", "字体风险未记录", "G23",
+          lambda g: g["render"].update({"font_risks": "unknown"}))
+    probe("A18", "契约镜像不一致", "G24",
+          lambda g: g["run_meta"]["mirror"].update({"matches": False}))
 
     ok = sum(1 for r in results if r[3])
     print("\n%d/%d probes blocked" % (ok, len(results)))

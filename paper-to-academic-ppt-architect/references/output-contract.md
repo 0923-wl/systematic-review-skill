@@ -35,8 +35,19 @@
 
 `compliance_checks` 的每一项都是 `{rule, measured, pass, score_points, breakthrough}`：
 `measured` 必须是数字、字典或字面结果，例如 `{"numbers_checked": 17, "numbers_missing": [], "coverage": 1.0}`，
-不能写「符合要求」。18 项门禁由 `deck_audit.py` 计算，结果同时写入 `compliance-audit.json`
+不能写「符合要求」。24 项门禁由 `deck_audit.py` 计算，结果同时写入 `compliance-audit.json`
 与 `deck-audit-report.md`，供他人逐条复核。
+
+## 4.1 契约镜像与新增字段（v2）
+
+官方示例契约要求 `/app/output/result.json` **同时镜像一份到 `/app/outputs/result.json`**。
+`scripts/deckstudio.py` 在 init 检查点、build 最终结果、verify 复核三处保证镜像一致，
+G24 与 `cmd_verify` 独立检查。读到材料时顶层 `status` 不报 `unable`；
+缺 office 渲染器属于环境性降级，只写 `exceptions`，不冒充 office 渲染、也不把完整交付误判为失败。
+
+v2 追加的结构化字段：`ess_seed`、`direction_evidence`、`method_ablation`、
+`method_notes`、`innovation_summary`。契约形状模板见 `assets/result-contract-template.json`；
+运行时六方向特征见 `direction-evidence.json`，内部消融见 `method-ablation.json`（明确非平台白板）。
 
 ## 5. 严禁事项
 

@@ -10,7 +10,8 @@ export SKILL_ROOT=/skills/weekly-skill
 # 1) 用本目录的 case.json 和一段合成材料作为 /input，跑 init
 python3 "$SKILL_ROOT/scripts/deckstudio.py" init \
   --case /input/case.json --input /input --work /app/work --output /app/output
-# 2) 参考 examples/deck-spec.json 的字段形状写出 /app/work/deck-spec.json
+# 2) init 已用 ESS 写出完整 /app/work/deck-spec.json（字段形状可参考 examples/deck-spec.json）；
+#    可只审阅、可精修、可完全跳过
 # 3) 跑 build 与 verify
 python3 "$SKILL_ROOT/scripts/deckstudio.py" build \
   --spec /app/work/deck-spec.json --case /input/case.json --input /input \
@@ -21,11 +22,12 @@ python3 "$SKILL_ROOT/scripts/deckstudio.py" verify --output /app/output --case /
 ## 一键端到端示例（合成数据，在临时目录内运行）
 
 ```bash
-python3 "$SKILL_ROOT/scripts/deckstudio.py" selftest
+python3 "$SKILL_ROOT/scripts/deckstudio.py" seedcheck   # 零写作端到端（ESS 保证）
+python3 "$SKILL_ROOT/scripts/deckstudio.py" selftest    # 精修路径端到端
 ```
 
-`selftest` 使用的合成论文与页级规格与 `scripts/deckstudio.py` 中的 fixture 一致，
-会真实生成 PPTX、逐页预览、证据映射表、金标准、门禁报告与复跑清单，
+`seedcheck` / `selftest` 使用合成论文（明确标注），会真实生成 PPTX、逐页预览、证据映射表、
+金标准、六方向特征量、内部消融、24 项门禁报告与复跑清单，
 用于验证接口与完整使用流程，**不冒充正式案例结果**。
 
 ## 文件

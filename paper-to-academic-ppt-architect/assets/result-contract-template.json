@@ -1,0 +1,63 @@
+{
+ "_note": "EXAMPLE contract template only. Never submit a prepared answer: case_id must be copied verbatim from /input/case.json and every measured value must come from real runtime files.",
+ "case_id": "<verbatim from /input/case.json>",
+ "status": "ok | partial | unable | input_error",
+ "editable_source": {
+  "path": "/app/output/academic-presentation.pptx",
+  "format": "pptx",
+  "engine": "python-pptx | stdlib-ooxml-template-clone | stdlib-minimal-master",
+  "editable": true,
+  "slides": 0,
+  "notes_slides": 0,
+  "master_preserved": true,
+  "template_rel": "<real template source_rel or null>",
+  "layout_indices": [],
+  "sha256": "<sha256 of real file>",
+  "structure_check": {}
+ },
+ "export_artifact": {
+  "path": "/app/output/academic-presentation.pdf",
+  "format": "pdf | html",
+  "png_previews": [],
+  "png_count": 0,
+  "render_engine": "libreoffice+fitz | fallback_raster_not_office",
+  "office_render": false,
+  "dpi": 110,
+  "font_risks": [],
+  "software_version": "<python version>"
+ },
+ "content_map": [
+  {
+   "element": "slide:<n>:<claim>",
+   "source_rel": "<material-index.json source_rel>",
+   "locator": "<source_rel#L1-L2 or source_rel#p1b2>",
+   "quote": "<verbatim prefix of a real text unit>",
+   "snap_level": "L1_exact | L2_normalized | L3_loose | L4_token_anchor | L5_ellipsis_anchor | L6_unmatched",
+   "figure_id": "<Figure n / Table n, or empty>",
+   "unit": "<unit from the material, or empty>",
+   "condition": "<necessary condition from the material, or empty>",
+   "evidence_strength": "direct | indirect | not_reported"
+  }
+ ],
+ "compliance_checks": [
+  {"rule": "<gate id + rule>", "measured": "<numeric or literal measured value>", "pass": true,
+   "score_points": ["P01"], "breakthrough": ["B1"]}
+ ],
+ "exceptions": [],
+ "sources": [],
+ "slide_plan": [],
+ "presentation_meta": {},
+ "evidence_map": "slide-evidence-map.csv",
+ "page_gold_standard": "page-gold-standard.csv",
+ "render_and_version_record": "repro-manifest.json",
+ "speaker_notes": "speaker-notes.md",
+ "qa_prep": "qa-prep.md",
+ "direction_evidence": "direction-evidence.json",
+ "method_ablation": "method-ablation.json",
+ "method_notes": "METHOD-NOTES.md",
+ "uncertainties": [],
+ "limitations": [],
+ "change_log": [],
+ "run_status": {},
+ "output_contract": ["case_id", "status", "editable_source", "export_artifact", "content_map", "compliance_checks", "exceptions"]
+}

@@ -29,9 +29,9 @@ python3 "$SKILL_ROOT/scripts/deckstudio.py" verify --output /app/output --case /
 `gain-report.json` 只报**绝对、由文件导出的指标**：契约缺项数、定位覆盖率、引语命中率、
 数值接地率、备注非复读率、门禁通过率、模型步数预算。它明确声明
 `baseline_owner: organizer_fixed_whiteboard`，**不编造任何对照增益数值**。
-效率侧：2 条命令 + 1 次写作，检查点先落盘，人工改稿只需改 `deck-spec.json` 后重跑 build。
+效率侧：1 条命令 + 0 次强制写作（精修可选），检查点先落盘，人工改稿只需改 `deck-spec.json` 后重跑 build。
 
-## 3. 创新证据：12 探针消融
+## 3. 创新证据：18 探针消融
 
 `tests/run_ablation.py` 用确定性探针验证每项护栏确实会拦截对应失败模式：
 
@@ -55,8 +55,23 @@ python3 "$SKILL_ROOT/scripts/deckstudio.py" verify --output /app/output --case /
 ## 4. 相对已有方案的边界
 
 - 通用 PPT 生成工具：优化视觉与模板套用，缺少页级图表定位、数值逐字接地与备注防复读机检。
-- 手工排版流程：可复现但依赖个人经验，没有 18 项实测门禁与 sha256 复跑记录。
+- 手工排版流程：可复现但依赖个人经验，没有 24 项实测门禁与 sha256 复跑记录。
 - 相邻课题产出（文献解析、图表解析、循证汇报内容组织）：可作为输入；本作品只负责
   「论文内容 → 可讲、可核验、可编辑学术 PPT」这条链路，不负责精读结论、绘图设计与写作润色。
 
 详细竞品失分点分析见根目录 `ANALYSIS.md`。
+
+## 5. v2 新增的复跑入口
+
+```bash
+python3 scripts/run_case.py                    # 单命令 init -> build -> verify（0 次模型写作）
+python3 scripts/deckstudio.py seedcheck       # 合成材料零写作端到端：24/24 门禁 + verify PASS + 镜像一致
+python3 scripts/deckstudio.py selftest        # 合成材料 + 精修路径端到端
+python3 tests/test_deckstudio.py             # 36 项回归（含 ESS/DED/IMA 机制断言）
+python3 tests/run_ablation.py                # 18 探针（A13–A18 覆盖 G19–G24）
+```
+
+运行时新增三份可复核证据：`direction-evidence.json`（6 方向 24 特征）、
+`method-ablation.json`（同输入内部消融，非平台白板）、`METHOD-NOTES.md`（方法与差异表）。
+新增探针：A13 ESS 种子缺失 → G19；A14 方向特征量缺失 → G20；A15 消融冒充平台基线 → G21；
+A16 Q&A 未绑定 → G22；A17 字体风险未记录 → G23；A18 契约镜像不一致 → G24。
