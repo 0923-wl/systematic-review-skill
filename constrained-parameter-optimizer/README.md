@@ -46,8 +46,14 @@ python3 /skills/weekly-skill/scripts/optimizer.py run \
   --case /input/case.json --work /app/work --output /app/output
 ```
 
-Individual steps: `preflight`, `optimize` (`--strategy exhaustive|staged`),
-`audit`, `finalize`.
+Individual steps: `inspect` (report the real case.json fields — run this first),
+`verify` (check result.json preserves the contract), `preflight`, `optimize`
+(`--strategy exhaustive|staged`), `audit`, `finalize`.
+
+The helper only reads fields that actually exist in the real case.json and never
+invents a value for a field it cannot read. The agent is responsible for grounding
+every field in the real input material; if the helper is unavailable, follow the
+workflow in SKILL.md manually.
 
 ## Verify locally
 

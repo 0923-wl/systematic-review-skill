@@ -1,166 +1,135 @@
 ---
 name: constrained-parameter-optimizer
-description: "Turn a research goal plus device/material constraints into a runnable, checkable parameter-optimization plan. Use for experimental parameter optimization, 实验参数优化, 约束优化, DOE, 可行域, response/cost trade-off, candidate comparison, grid/staged search and risk/contingency planning. Reads the real case.json (finite domains, derived expressions, constraints, resource/price/booking contracts) and writes a reproducible result.json. Not for literature review, paper writing, or replacing safety/ethics review."
+description: "实验参数约束优化建议 Skill。当任务要求基于真实科研材料、设备/材料约束、有限参数域和预算，产出可执行、可核验的参数方案时使用。适用于实验参数优化、约束优化、可行域、响应指标、搜索策略、成本与时间权衡、候选方案比较、风险与异常处理。读取 /input/case.json 的真实输入，产出 /app/output/result.json。不适用于文献综述、论文写作，也不替代安全与伦理审批。"
 ---
 
-# Constrained Parameter Optimizer v1.0
+# 实验参数约束优化建议 Skill
 
-**Goal:** produce a parameter recommendation that is (1) inside the real feasible
-domain, (2) backed by an explicit response metric and a cost/time口径, (3) chosen
-by a search strategy with a stated stop criterion, and (4) reproducible by a
-third party. Not a paragraph of advice — a plan someone could take to the bench.
+## 1. 用途与边界
 
-This Skill is built for the *bounded parameter optimization* task. Its core is a
-deterministic engine: it reads `/input/case.json`, enumerates the finite
-parameter domains, evaluates derived metrics with a safe arithmetic evaluator,
-checks every hard constraint, ranks candidates by the declared objectives, and
-writes a valid `/app/output/result.json` **before** any scientific enrichment.
-The agent then grounds the plan in the real source material and re-audits.
+把"给定研究问题 + 设备材料约束 + 科研材料"变成一份**可以拿去开机的参数方案**：
+哪些是关键参数、每个参数建议取什么值、允许在什么区间浮动、响应指标怎么测、
+按什么策略搜索、需要多少时间和成本、依据是什么、风险如何处置、哪些需要专家确认。
 
-## Inputs / outputs
+**适用**：有明确有限参数域、可判定约束、可核对材料的参数优化任务。
+**不适用**：文献综述、论文写作、替代安全/伦理审批、无真实输入支撑的臆测。
 
-- Input: `/input/case.json`, `/input/task.md`, plus any provided paper, manual,
-  table, booking or price contract. **Read the actual files**; never assume
-  content from a label. Resource/price/booking values are organizer scenario
-  inputs, not real quotes or approved protocols.
-- Work: `/app/work/` — `preflight.json`, `optimization.json`, `search_log.json`,
-  `plan.json`, `audit.json`.
-- Output: `/app/output/` — `result.json` (required), plus `validation.json`,
-  `audit.json`, `optimization.json`, `plan.json`, `feasible_domain.json`,
-  `pareto_frontier.json`, `candidate_comparison.json`, `comparison.csv`,
-  `output-check.json`.
+## 2. 运行环境（Harbor Runtime Contract）
 
-## Hard execution order (do not skip)
+这是 Skill 创作任务。评测器把本 Skill 安装到 `/skills/weekly-skill`，用官方
+DeepSeek Harness 在 3 个固定案例上运行：
 
-Scripts are installed at `/skills/weekly-skill/scripts/`, standard library only,
-absolute paths. Do the deterministic part first so a valid result always exists.
+- **真实输入**：`/input/case.json` 与 `/input/task.md`，以及 `/input` 下按题目提供的
+  真实材料（论文 PDF、设备手册、表格、图片、预约/价格合同等）。
+- **工作区**：`/app/work`（中间产物）。
+- **最终产物**：`/app/output/result.json`（必须），与可编辑产物一起放在 `/app/output`。
+- **预算**：64 次模型请求、900 秒、每次响应 16384 tokens（含推理）。
+- 材料按题目实际提供；PDF 解析拿到的是**真实 PDF**，没有预抽取答案层——必须读真实文件。
 
-### 1. Preflight — parse the real contract
+## 3. 六条硬规则（违反即失分）
 
-```bash
-python3 /skills/weekly-skill/scripts/optimizer.py preflight \
-  --case /input/case.json --work /app/work
-```
+1. **真实文件是唯一事实依据**。只读 `/input` 下真实存在的文件；按页/节/表/图定位证据。
+   不根据领域标签、题名或常识补造数据；材料缺失就写"材料缺失"，不猜。
+2. **result.json 必须逐个保留 `case.json` 里 `output_contract` 声明的原始字段**，
+   字段名、层级、类型一律不改、不删、不重命名；再补 `case_id`。真实契约以
+   `/input/case.json` 为准，任何文档里的字段清单都只是"如果你的案例确有这样的字段"的说明。
+3. **三大块输出必须齐全**：① 实验方案（假设、变量、对照、步骤、参数、资源、判读标准）；
+   ② 依据与风险（文献/设备/历史记录依据，风险和异常处置）；③ 确认项
+   （安全、伦理、设备可用性、专家确认项）。完成标准是：实验人员能据此执行，或明确知道缺什么。
+4. **诚实标注**：把事实、计算结果、设计假设、待确认项分开写；不把未确认的建议写成可执行事实。
+5. **不编造**：不写平台分数、白板结果、正式案例答案、账号凭证或 API Key；
+   资源价格/预约窗口是组织方情景输入，不是真实报价或已批准方案。
+6. **先落盘、再完善**：尽早保存诚实的部分结果，再增量改进；失败、材料不可读、无可行解
+   要分别说明，并保留 `partial` / `blocked` 状态，绝不伪造"最优值"。
 
-Read `preflight.json`: confirm `case_id`, `output_contract_fields`, parameter
-domains, derived expressions, constraints, objectives, candidate plans and the
-booking/price contract. Record missing items honestly.
+## 4. 执行流程
 
-### 2. One-shot deterministic optimize + audit + finalize
+### 步骤 0 — 读真实输入，先看契约再动手
 
-```bash
-python3 /skills/weekly-skill/scripts/optimizer.py run \
-  --case /input/case.json --work /app/work --output /app/output
-```
-
-This produces a valid `result.json` immediately. It:
-
-- **D1 Key parameters & feasible domain** — builds the Cartesian product of
-  the finite domains (`allowed`/`min`/`max`/`step`), reports its exact size,
-  and marks every point's constraint satisfaction. No out-of-domain guess.
-- **D2 Response metrics & proxy model** — evaluates `derived` formulas
-  (`cost = setup_cost + n*unit_cost`, etc.) with a safe AST evaluator; attaches
-  the metric口径 (unit, formula string) and flags any derivation failure.
-- **D3 Search strategy** — exhaustive enumeration when the domain is small,
-  staged coarse→refine otherwise. Records initial points, points evaluated,
-  feasible count, the exact stop criterion, and a Pareto frontier. Ranking is
-  lexicographic on the declared objectives, with a minimal-change-from-baseline
-  alternative point.
-- **D4 Cost/time trade-off** — recomputes cost and duration from resources and
-  declares signed margins against the budget/time limits; the Pareto frontier
-  shows how much response must be sacrificed to save cost/time.
-- **D5 Risk & exception handling** — if no feasible point exists, status is
-  `blocked` with a constraint-violation frequency report (which constraint, how
-  often), never a fabricated "optimal" value. Conflicts, missing domains and
-  derivation failures are surfaced in `routing` / `uncertainty`.
-
-### 3. Ground the plan in real material (agent's scientific job)
-
-Open the actual `/input` paper/manual/table/image. Locate evidence by page,
-section, table or figure number. Then edit `/app/work/plan.json` — only the
-fields that need scientific judgment:
-
-- `hypothesis` — testable, not a restatement of the goal.
-- `variables[]` — operational definition, unit, measurement method, range,
-  kind (independent/dependent/confounder), `evidence_refs`.
-- `parameters[]` — value chosen **from the feasible point** in
-  `optimization.json`; unit, allowed interval, source, out-of-range action.
-- `steps[]` — bind equipment ID/model, reagent spec, duration, cost, source.
-- `controls[]` — full coverage of `required_controls`, each with purpose and
-  level/dose; not a bare blank control.
-- `risks[]` — failure_mode → criterion → action → stop_loss → alternative.
-- `confirmations` — safety, ethics, equipment availability, expert review.
-- `evidence`/`sources` — id, source, locator, quote/derived, claim, status.
-- `changes[]` — if a baseline was revised: field, from, to, reason,
-  impact_on_scope. Keep the minimal revision; do not delete needed controls to
-  pass the budget.
-
-Mark facts / calculations / design assumptions / to-be-confirmed separately.
-Never write an organizer price as a real quote or an unconfirmed value as fact.
-
-### 4. Re-audit and re-finalize
+先通读 `/input/case.json` 全文和 `/input/task.md`，**列出实际出现的顶层字段**，
+尤其是 `output_contract` 里声明的输出字段（这就是 result.json 的字段来源）。
+不要假设字段名。可用辅助命令列出真实结构：
 
 ```bash
-python3 /skills/weekly-skill/scripts/optimizer.py audit \
-  --case /input/case.json --work /app/work
-
-python3 /skills/weekly-skill/scripts/optimizer.py finalize \
-  --case /input/case.json --work /app/work --output /app/output
+python3 /skills/weekly-skill/scripts/optimizer.py inspect --case /input/case.json
 ```
 
-At most 3 revision rounds within 900 s / 64 requests / 16384 tokens per
-response. If issues remain, keep status `partial`/`blocked` and explain in
-`routing.uncertainty` and `conflicts`. Do not fabricate platform scores,
-whiteboard results or formal answers.
+再打开 `/input` 下的真实材料：论文用 PDF 文本工具按页读，表格/图片据实读取，
+记录每个结论的 `source`（文件名）与 `locator`（页码/节/表号/图号）。
 
-## result.json contract
+### 步骤 1 — 把研究目标转成可检验的问题与变量
 
-`finalize` preserves **every** original `output_contract` field by name and adds
-common aliases: `case_id`, `status`, `valid`, `plan`/`experiment_plan`,
-`selected_point`, `optimization`, `search`, `feasible_domain`, `pareto_frontier`,
-`candidate_comparison`, `conflicts`, `validation`/`audit`, `evidence`/`sources`,
-`uncertainty`, `changes`, `routing`, `quality_gates`, `judgment_criteria`,
-`hard_threshold_report`, `total_cost`, `total_duration_h`, `counts`.
+写 `hypothesis`（可检验，不是复述目标）与 `variables[]`：每个变量给
+操作性定义、单位、测量方法、范围、类型（独立/响应/混杂）和证据定位 `evidence_refs`。
 
-Status semantics: `complete` only when the selected point is feasible, audit
-has no issues and the contract is intact; `blocked` when no feasible point
-exists; `partial` otherwise.
+### 步骤 2 — 形成可行域与实验方案
 
-## Auditor checks
+- 从设备手册、材料规格、安全阈值、历史记录中抽出每个参数的**上下限、步进、互斥关系**，
+  形成可判定的可行域；越界值不得作为建议值。
+- 给出 `parameters[]`：建议值、单位、允许区间、来源、越界处置。
+- 给出 `steps[]`：绑定设备编号/型号、试剂规格、时长、成本，并标来源。
+- 给出 `controls[]`：覆盖案例要求的对照类型，每种写清目的与水平/剂量，不能只写空白对照。
+- 给出 `judgment_criteria`（判读标准）：响应指标怎么算、可接受波动、成功/失败判据。
+- 给出 `resources[]`：机时、耗材、样品数、通量，及其价格/预约来源。
 
-| Category | Check |
-|-|-|
-| Six elements | hypothesis / variables / steps / controls / parameters / resources / risks non-empty |
-| Controls | required control types covered; each has purpose; blank-only warning |
-| Domains | selected value in `allowed` or `[min,max]`; unit and source present |
-| Arithmetic | cost & duration recomputed from steps; declared vs recomputed; budget/time limits |
-| Search | evaluated points, feasible count, stop criterion, Pareto frontier recorded |
-| Evidence | source / locator / claim present; refs resolvable; status honest |
-| Confirmations | safety / ethics / equipment / expert review explicit |
-| Revisions | baseline→revised field diffs, reason, impact scope |
-| Contract | all original `output_contract` fields preserved; `case_id` present |
+### 步骤 3 — 响应指标、搜索策略与成本权衡
 
-## Exception table
+- **响应指标**：明确口径、单位、测量方法、可接受波动；说明预测来自历史数据拟合、
+  代理模型还是经验规则，并披露不确定度。
+- **搜索策略**：在网格、序贯设计、贝叶斯优化、分阶段筛选中选合适方案，说明初始点怎么选、
+  每轮补哪些点、如何用上一轮结果调整、何时停止、停在哪一步；记录候选产生过程与每轮评估。
+- **成本与时间**：把机时、耗材、样品数、通量纳入目标；按步骤重算成本/时长，
+  与预算/时限核对并给出 signed margin；说明成本受限时牺牲多少响应指标是可接受的。
+- 若案例存在 3 个候选方案，逐点在**同一口径**下比较可行性与目标，写出取舍理由。
 
-| Case | Handling |
-|-|-|
-| No feasible point | status `blocked`; report conflicting constraints + exact violation counts; do not invent a value |
-| Constraint conflict (e.g. target T > material limit) | list both constraints and the tightest achievable bound; degrade or escalate |
-| Missing parameter domain | warning; do not promote model-inferred value to fact |
-| Derived expression fails | flag `derived_evaluation_failed:<name>`; exclude that point |
-| Non-numeric cost/duration | treat as 0 in audit, record issue; do not silently skip |
-| Resource/price contract missing | keep placeholder step + warning; do not claim schedulability |
-| PDF/OCR unreadable | `material_unreadable`; do not guess content |
-| Candidate plan missing fields | still compare, mark infeasible, state reason |
+### 步骤 4 — 依据、风险、确认项与异常处理
 
-## Self-check before delivery
+- `evidence[]` / `sources[]`：每条给 `id`、`source`、`locator`、`claim`、`status`。
+  `status` 取 `observed_fact`（真实文件已定位）/ `derived`（由合同算术推出）/
+  `design_assumption`（设计假设，已标注）/ `needs_confirmation`（待确认，不得断言）。
+- `risks[]`：失败模式 → 判据 → 处置 → 止损 → 备选。
+- `confirmations`：安全、伦理、设备可用性、专家复核，逐项写明状态。
+- `changes[]`：若修订了基线，记录字段、从/到、理由、影响范围；不要为过预算而删必要对照。
+- **异常**：无可行解 → `blocked` 并列出冲突约束与违反频次；约束冲突（如目标温度超过材料耐温）
+  → 给出紧界与降级/转人工；数据缺失、设备报错、指标矛盾、权限不足 → 分别说明并降级。
 
-1. `output-check.json` has `ok=true`; `result.json.case_id` is correct.
-2. Every original `output_contract` field is present.
-3. Selected parameter values are inside the finite domain.
-4. Cost/duration are recomputed and within limits, or a `blocked` conflict is explained.
-5. Evidence is located in real files; assumptions are marked, not asserted.
-6. No formal answers, whiteboards, platform scores, credentials or binary reports.
+### 步骤 5 — 写 result.json（契约优先）
 
-Details: `references/output-contract.md`, `references/search-strategy.md`,
-`references/validation-rules.md`, `references/evidence-and-safety.md`.
+`/app/output/result.json` 的构造顺序：
+
+1. 从 `/input/case.json` 的 `output_contract` 读取**原始字段名**，逐个建键（真实案例为准）；
+2. 用上面产出的真实内容填充这些字段；案例未给出的字段按占位符写 `null` 并在
+   `uncertainty` / `changes` 说明，**不要编造值**；
+3. 补 `case_id`（逐字复制）、`status`（`complete`/`partial`/`blocked`）、
+   `sources`、`uncertainty`、`changes` 与三大块内容。
+
+可用辅助命令核对契约字段是否齐全（它只查"字段在不在"，不替你编值）：
+
+```bash
+python3 /skills/weekly-skill/scripts/optimizer.py verify --case /input/case.json --result /app/output/result.json
+```
+
+### 步骤 6 — 自检后交付
+
+1. `result.json` 保留原始 `output_contract` 全部字段 + `case_id`。
+2. 三大块齐全；建议值都落在真实可行域内；成本/时长口径自洽。
+3. 每条依据有文件与定位；假设/待确认已标注，未写成事实。
+4. 无分数、白板、正式答案、凭证；`partial`/`blocked` 如实说明。
+
+## 5. 可选辅助脚本
+
+`/skills/weekly-skill/scripts/optimizer.py`（纯标准库）提供帮助命令，**不替代**对真实材料的判断：
+
+- `inspect --case`：列出案例真实字段与 `output_contract` 声明的字段。
+- `verify --case --result`：核对 result.json 是否保留契约字段与三大块。
+- `optimize --case --work`：当案例确实提供可识别的有限域/约束/目标时，做确定性枚举、
+  约束校验与候选比较，产出可核验记录；无法识别的字段如实报告，不猜测、不产出假值。
+
+脚本解析不了的字段，一律由 Agent 直接读 `/input/case.json` 与真实材料补齐。
+脚本失败或不可用时，按本文件的流程手工完成，不得因此中断交付。
+
+## 6. 参考文件
+
+`references/output-contract.md`（契约与字段来源）、`references/search-strategy.md`（搜索策略）、
+`references/validation-rules.md`（自检规则）、`references/evidence-and-safety.md`（证据与安全）。
+示例见 `examples/`：其中的数值均为**合成占位符**，仅示意接口，冒充正式案例结果属违规。

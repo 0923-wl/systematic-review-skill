@@ -1,54 +1,56 @@
-# Output contract
+# Output contract — the real one comes from case.json
+
+## Golden rule
+
+The authoritative field list for `result.json` is the `output_contract` block
+inside the **real** `/input/case.json`. Read it with:
+
+```bash
+python3 /skills/weekly-skill/scripts/optimizer.py inspect --case /input/case.json
+```
+
+Copy every declared field name verbatim (name, level, type), add `case_id`, and
+fill each field from the real material. Never invent a field name, never rename,
+never delete. Any field list in this directory is only an illustration of a
+possible shape — it is NOT the contract of the case you are solving.
 
 ## Paths
 
+- Real input: `/input/case.json`, `/input/task.md`, plus the real materials under `/input`.
 - Work: `/app/work`; final output: `/app/output`; primary result: `/app/output/result.json`.
-- Skill install path: `/skills/weekly-skill`; engine: `/skills/weekly-skill/scripts/optimizer.py`.
+- Skill install path: `/skills/weekly-skill`; helper: `/skills/weekly-skill/scripts/optimizer.py`.
 
-## result.json
+## result.json — what must be true
 
-`finalize` preserves **every** first-level field declared in the case's
-`output_contract.fields` (never delete or rename), then adds:
+1. Every field declared in the real `output_contract` is present, unchanged.
+2. `case_id` is copied verbatim from the case.
+3. `status` is one of `complete` / `partial` / `blocked`, and honest.
+4. The three required content blocks are present (the task statement's exact wording):
+   - **实验方案** — 假设、变量、对照、步骤、参数、资源、判读标准；
+   - **依据与风险** — 文献/设备/历史记录依据，风险和异常处置；
+   - **确认项** — 安全、伦理、设备可用性、专家确认项。
+5. `sources` / `evidence` carry a real file + locator; `uncertainty` and `changes`
+   are present; facts, calculations, design assumptions and to-be-confirmed items
+   are separated.
 
-- `case_id` — copied verbatim from `/input/case.json`.
-- `status` — `complete` / `partial` / `blocked`.
-- `valid` — audit passed with no issues.
-- `plan` and `experiment_plan` — the full structured plan.
-- `selected_point`, `selected_plan` — the chosen feasible parameter point.
-- `optimization`, `search`, `feasible_domain`, `pareto_frontier` — the search record.
-- `candidate_comparison`, `conflicts`, `hard_threshold_report`.
-- `validation`, `audit` — deterministic checks.
-- `evidence`, `sources`, `uncertainty`, `changes`, `routing`.
-- `quality_gates`, `judgment_criteria`, `total_cost`, `total_duration_h`, `counts`.
+A field the real case declares but the material cannot support is written as a
+`null` placeholder **and explained in `uncertainty`/`changes`** — never filled
+with a guessed number. Verify with:
 
-If `output_contract.fields` lists a field not produced by the engine, it is
-still emitted (value `null`) so the key is never missing. Never fabricate its value.
-
-## plan.json minimal structure
-
-```json
-{
-  "case_id": "...",
-  "hypothesis": "testable statement",
-  "variables": [{"name":"T","kind":"independent","operational_definition":"...",
-                 "unit":"C","measurement":"...","range":"80-150","evidence_refs":["E1"]}],
-  "parameters": [{"name":"T","value":120,"unit":"C","min":80,"max":150,
-                  "source":"finite domain","basis":"furnace manual"}],
-  "steps": [{"name":"anneal","equipment_id":"tube_furnace","duration_h":4,
-             "cost":400,"source_refs":["E2"]}],
-  "controls": [{"type":"positive","purpose":"exclude false negative","level_or_dose":"..."}],
-  "resources": {},
-  "risks": [{"failure_mode":"...","criterion":"...","action":"...",
-             "stop_loss":"...","alternative":"..."}],
-  "evidence": [{"id":"E1","source":"paper.pdf","locator":"p.3 Table 1",
-                "quote":"...","claim":"...","status":"observed_fact"}],
-  "confirmations": {"safety":{"status":"needs_confirmation"},
-                    "ethics":{"status":"not_applicable"},
-                    "equipment_availability":{"status":"needs_confirmation"},
-                    "expert_review":{"status":"needs_confirmation"}},
-  "assumptions": [], "changes": []
-}
+```bash
+python3 /skills/weekly-skill/scripts/optimizer.py verify --case /input/case.json --result /app/output/result.json
 ```
+
+`verify` only checks presence and honesty; it never fabricates a value.
+
+## Optional helper fields (only if the real case has such fields)
+
+When the case genuinely provides finite domains / constraints / objectives, the
+helper can attach extra evidence such as `selected_point`, `search`,
+`feasible_domain`, `pareto_frontier`, `candidate_comparison`, `validation`/`audit`,
+`conflicts`, `total_cost`, `total_duration_h`, `counts`. These are additive
+evidence, never a substitute for the declared contract fields, and must be
+derived from the real case — not invented.
 
 ## Evidence status values
 
@@ -59,3 +61,4 @@ still emitted (value `null`) so the key is never missing. Never fabricate its va
 
 No formal case answers, whiteboard, platform scores, credentials, API keys,
 private paths, or binary office/pdf documents in the text submission package.
+Numbers in `examples/` are synthetic placeholders, not real data.

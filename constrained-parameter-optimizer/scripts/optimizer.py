@@ -12,11 +12,17 @@ cost-response trade-off, candidate comparison, conflict diagnosis and a
 result.json that preserves every original output_contract field.
 
 Subcommands:
+  inspect     - report the REAL fields of case.json (never guess the contract)
+  verify      - check result.json preserves the contract fields + three blocks
   preflight   - normalise case + record the output contract
   optimize    - enumerate finite domains, evaluate, rank, pick a feasible point
   audit       - validate a chosen plan against the case contracts
   finalize    - assemble result.json with all original output_contract fields
   run         - preflight -> optimize -> audit -> finalize (one shot)
+
+The optimiser is a helper, not an authority: it never fabricates a value for a
+field it cannot read from the real case.json, and the agent must ground every
+plan in the actual input material.
 """
 from __future__ import annotations
 
@@ -850,9 +856,136 @@ def cmd_run(args: argparse.Namespace) -> int:
     return cmd_finalize(args)
 
 
+def contract_fields(contract: Any) -> List[str]:
+    """Extract the declared output field names from an output_contract of any shape.
+
+    Accepts: {"fields":[...]}, {"required_fields":[...]}, {"keys":[...]},
+    a bare list of names, or {"schema":{"properties":{...}}}. Never invents names.
+    """
+    if isinstance(contract, list):
+        return [str(x) for x in contract if isinstance(x, (str, int, float))]
+    if not isinstance(contract, dict):
+        return []
+    for key in ("fields", "required_fields", "keys", "output_fields"):
+        if key in contract:
+            return [str(x) for x in as_list(contract[key])
+                    if isinstance(x, (str, int, float))]
+    schema = contract.get("schema")
+    if isinstance(schema, dict):
+        props = schema.get("properties", schema)
+        if isinstance(props, dict):
+            return list(props.keys())
+    required = contract.get("required")
+    if required is not None:
+        return [str(x) for x in as_list(required)]
+    return []
+
+
+def cmd_inspect(args: argparse.Namespace) -> int:
+    """Report the REAL structure of case.json so the agent never guesses fields."""
+    case_path = Path(args.case)
+    raw = read_json(case_path, {})
+    if not isinstance(raw, dict):
+        print(json.dumps({"status": "error", "error": "case.json is not an object"},
+                         ensure_ascii=False), file=sys.stderr)
+        return 1
+
+    def shape(value: Any) -> str:
+        if isinstance(value, dict):
+            return "object{%d}" % len(value)
+        if isinstance(value, list):
+            return "array[%d]" % len(value)
+        return type(value).__name__
+
+    top = {k: shape(v) for k, v in raw.items()}
+    contract = raw.get("output_contract")
+    fields = contract_fields(contract)
+    case = normalize_case(raw, case_path)
+    report = {
+        "status": "ok",
+        "case_id": case["case_id"],
+        "top_level_fields": top,
+        "output_contract_raw": contract,
+        "output_contract_fields": fields,
+        "detected": {
+            "parameter_domains": list(case["domains"].keys()),
+            "resources": list(case["resources"].keys()),
+            "constraints": len(case["constraints"]),
+            "objectives": case["objectives"],
+            "candidate_plans": [as_dict(c).get("id") for c in case["candidates"]],
+            "required_controls": case["required_controls"],
+            "derived_metrics": [as_dict(d).get("name") for d in case["derived"]],
+        },
+        "note": "Fields above are read from the real case.json. Do not assume any "
+                "field that is absent; supply it from the real material or mark it missing.",
+    }
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """Check result.json preserves the contract fields + three content blocks.
+
+    This only checks presence/honesty. It never fills or fabricates a value.
+    """
+    raw = read_json(Path(args.case), {})
+    result = read_json(Path(args.result), None)
+    if not isinstance(result, dict):
+        print(json.dumps({"ok": False, "error": "result.json missing or not an object"},
+                         ensure_ascii=False))
+        return 2
+    fields = contract_fields(raw.get("output_contract") if isinstance(raw, dict) else None)
+    missing_fields = [f for f in fields if f not in result]
+    null_fields = [f for f in fields if f in result and result[f] is None]
+    checks = {
+        "case_id_present": bool(result.get("case_id")),
+        "contract_fields_present": not missing_fields,
+        "contract_fields_filled": not null_fields,
+        "status_honest": result.get("status") in ("complete", "partial", "blocked"),
+        "has_sources": bool(result.get("sources") or result.get("evidence")),
+        "has_uncertainty": "uncertainty" in result,
+        "has_changes": "changes" in result,
+    }
+
+    def has_plan(obj: Any) -> bool:
+        if not isinstance(obj, dict):
+            return False
+        return any(k in obj for k in ("experiment_plan", "plan", "hypothesis", "variables", "steps"))
+
+    # three blocks: experiment plan / evidence & risk / confirmations
+    plan_obj = result.get("experiment_plan") or result.get("plan") or result
+    checks["block_experiment_plan"] = has_plan(plan_obj)
+    checks["block_evidence_risk"] = bool(result.get("evidence") or result.get("sources")) and (
+        bool(result.get("risks")) or has_plan(plan_obj))
+    confirm = result.get("confirmations")
+    if confirm is None and isinstance(plan_obj, dict):
+        confirm = plan_obj.get("confirmations")
+    checks["block_confirmations"] = bool(confirm)
+    ok = all(checks.values()) and not missing_fields
+    out = {
+        "ok": ok,
+        "checks": checks,
+        "contract_fields": fields,
+        "missing_contract_fields": missing_fields,
+        "null_contract_fields": null_fields,
+        "note": "null contract fields are unfilled placeholders. The agent MUST fill each from "
+                "the real case/material, or explain why it cannot in uncertainty/changes. "
+                "This tool never fabricates values.",
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0 if ok else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Bounded parameter optimization engine v" + VERSION)
     sub = p.add_subparsers(dest="command", required=True)
+    si = sub.add_parser("inspect")
+    si.add_argument("--case", required=True)
+    si.set_defaults(func=cmd_inspect)
+    sv = sub.add_parser("verify")
+    sv.add_argument("--case", required=True)
+    sv.add_argument("--result", required=True)
+    sv.set_defaults(func=cmd_verify)
     sp = sub.add_parser("preflight")
     sp.add_argument("--case", required=True)
     sp.add_argument("--work", required=True)

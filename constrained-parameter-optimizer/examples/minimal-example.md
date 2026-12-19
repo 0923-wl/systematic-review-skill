@@ -1,7 +1,15 @@
 # Minimal call example (illustrative only)
 
-This is an interface demonstration. All numbers are invented for illustration
-and are **not** a formal case answer, whiteboard result or real quote.
+This is an interface demonstration. All numbers below are **synthetic placeholders**
+invented only to show the call shape. They are **not** a formal case answer,
+whiteboard result, real quote, or approved protocol. At evaluation time read the
+real `/input/case.json` as-is — do not assume these field names or values.
+
+Always inspect the real contract first:
+
+```bash
+python3 /skills/weekly-skill/scripts/optimizer.py inspect --case /input/case.json
+```
 
 ## Input (`case.json`, abbreviated)
 
