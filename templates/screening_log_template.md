@@ -1,6 +1,6 @@
 # 筛选记录（04_screening_log.csv）
 
-> 模板用途：阶段 4 产出，CSV 表头如下。要求：每篇一条记录；排除必须有条款号和具体理由；三轮判定留痕。PRISMA 计数必须从本表重算得出。
+> 模板用途：阶段 2 产出，CSV 表头如下。要求：每篇一条记录；排除必须有条款号和具体理由；三轮判定留痕。PRISMA 计数必须从本表重算得出。
 
 ## CSV 表头
 
@@ -27,7 +27,7 @@ record_id,title,authors,year,source,round,decision_r1,decision_r2,conflict_flag,
 1. 题录级对题录池**全量**记录；全文级只对题录级纳入者记录。
 2. 排除理由禁止写"不相关""质量差"这类无法复核的话；必须指向条款号 + 材料中的具体事实。
 3. 全文不可得：final_decision=exclude，triggered_criterion=EXC-FULLTEXT-UNAVAILABLE，notes 写明尝试过的获取方式。
-4. 判定中途发现条款有歧义：停止该批判定，回到阶段 3 升版本改条款，已判定批次重跑。
+4. 判定中途发现条款有歧义：停止该批判定，回到阶段 2 升版本改条款，已判定批次重跑。
 
 ## PRISMA 计数（04_prisma_counts.md 格式）
 
