@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""build_result.py — 组装 /app/output/result.json（系统性文献综述 Skill）。
+"""build_result.py — 组装 /app/output/result.json（系统性文献综述 Skill v5）。
 
 职责：把 /app/work 的各阶段产物组装成结构化结果，写入 /app/output/result.json。
 - 容错模式：state.json 缺失/损坏时自动扫描实际产物，推断 status，登记 outputs/sources，
   绝不留下空壳结果；
 - 始终成功：任何异常都不阻断 result.json 写入（中断也留下诚实的部分结果）；
-- 摘要合流：self_check.json 与 evidence_check.json 的摘要并入 notes；
 - output_contract 兼容 dict 与字段名列表两种形态，缺失字段标 unable_to_determine
   并追加 uncertainty 说明。
 
@@ -58,8 +57,8 @@ def find_artifact(names):
     return None, None
 
 
-def infer_status(state, outputs):
-    """容错模式下的状态推断：有综述报告才算 completed 候选。"""
+def infer_status(state, outputs, degraded=False):
+    """状态推断：有综述报告才算 completed 候选；容错降级时最高只给 partial。"""
     declared = state.get("status")
     if declared in ("completed", "partial", "failed", "running"):
         base = declared
@@ -68,6 +67,9 @@ def infer_status(state, outputs):
     review = outputs.get("review_report")
     if base in (UNKNOWN, "running"):
         base = "completed" if review else ("partial" if outputs else "failed")
+    if degraded and base == "completed":
+        # state.json 缺失意味着 contract_fields 未由 Agent 确认，不能宣称完整
+        base = "partial"
     return base
 
 
@@ -114,19 +116,12 @@ def main():
 
     notes = state.get("notes")
     if not notes:
-        mode = state.get("mode", "?")
-        notes = (f"result.json 由 build_result.py 生成（执行模式 {mode}）；"
+        notes = ("result.json 由 build_result.py 生成；"
                  "计数与论断回链见 screening_log.csv 与 evidence_table.csv。")
-    self_check = read_json(os.path.join(WORK, "self_check.json"))
-    if isinstance(self_check, dict) and "summary" in self_check:
-        notes += f" 自检：{self_check['summary']}"
-    ev_check = read_json(os.path.join(WORK, "evidence_check.json"))
-    if isinstance(ev_check, dict) and "summary" in ev_check:
-        notes += f" 证据链校验：{ev_check['summary']}"
 
     result = {
         "case_id": case_id,
-        "status": infer_status(state, outputs),
+        "status": infer_status(state, outputs, degraded),
         "result": contract_fields,
         "outputs": outputs,
         "sources": state.get("sources") or {
