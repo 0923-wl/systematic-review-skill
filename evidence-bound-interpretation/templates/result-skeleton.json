@@ -1,0 +1,187 @@
+{
+  "_notice": "结构模板示例，非官方案例答案；示例仅为演示，方法论领域无关。步骤③由模型原子覆盖写整份。",
+  "case_id": "generic-case-001",
+  "status": "complete",
+  "valid": true,
+  "result": {
+    "trend": [
+      {
+        "claim": "在观测序 2 到 9 上判为单调走势，尾部斜率收敛",
+        "interval": {"start_row": 2, "end_row": 9},
+        "baseline": {"value": 0.21, "method": "robust_median", "kind": "statistical"},
+        "fit": {"method": "OLS", "slope": 0.012, "r2": 0.72, "total_change": 0.096},
+        "noise_estimate": {"method": "technical_replicate_pooled_mad", "value": 0.012, "source": "replicate_id"},
+        "threshold": {"value": 3.5, "source": "default_robust"},
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 2},
+        "derivation": "取第 2 到 9 行读数，稳健中位数 0.21，1.4826 乘 MAD 得 0.012，OLS 斜率 0.012 每行，尾部斜率 0.002 每行",
+        "caveat": "第 9 行接近量程上限，线性段结论不外推到饱和区"
+      }
+    ],
+    "anomaly_points": [
+      {
+        "object": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7, "channel": "C2"},
+        "degree": {"robust_z": 4.1, "relative_deviation": 0.19},
+        "threshold": {"value": 3.5, "iqr_k": 1.5, "source": "default_robust"},
+        "relation_to_control": "相对同通道技术重复中位数偏离 0.19",
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7},
+        "derivation": "第 7 行读数减去全列中位数 0.21，除以 1.4826 乘 MAD 得 4.1，超过默认稳健阈值 3.5",
+        "caveat": "统计偏离不等于实验异常；通道归属来自 channel 列，需交叉通道复核"
+      }
+    ],
+    "possible_causes": [
+      {
+        "id": "cause-channel-C2",
+        "label": "通道 C2 组间偏移",
+        "evidence_strength": "moderate",
+        "support_evidence": [
+          {"claim": "C2 组中位数高于总体中位数", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "channel"}, "value": 0.05}
+        ],
+        "refuting_evidence": [
+          {"claim": "已核对 instrument 列，两个通道共用同一设备", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "instrument"}},
+          {"claim": "尚未核对操作者轮班记录", "status": "not_yet_excluded"}
+        ],
+        "confounders": ["孔位布局", "加样顺序"],
+        "correlation_not_causation": "通道相关不等于通道原因",
+        "discriminating_experiment": "交叉通道重跑同一样本并随机化孔位，若偏离随样本走则不随通道走",
+        "testability": "high",
+        "status": "candidate_needs_verification",
+        "caveat": "混杂因素为孔位与加样顺序；相关不等于因果；判别性实验为交叉通道随机化重跑"
+      }
+    ],
+    "verification_steps": [
+      {
+        "id": "verify-row-7",
+        "priority": "high",
+        "checks": [
+          {
+            "action": "回读第 7 行原始单元格并与本文件记录比对",
+            "target_file": "/input/generic_readout.csv",
+            "sheet": "table",
+            "column": "signal_reading",
+            "rows": [7],
+            "expected": "读数与本文件 derivation 记录一致",
+            "executable": true,
+            "confirm_criteria": "读数一致且通道列为 C2",
+            "refute_criteria": "读数不一致或通道列不是 C2，须重算并改写结论"
+          }
+        ]
+      }
+    ],
+    "followup_experiments": [
+      {
+        "id": "follow-cross-channel",
+        "change": "交叉通道并随机化孔位重跑同一批样本",
+        "addresses": ["cause-channel-C2"],
+        "expected": "分离通道效应与孔位效应",
+        "priority": "high"
+      }
+    ]
+  },
+  "five_segments": {
+    "trend": [
+      {
+        "claim": "在观测序 2 到 9 上判为单调走势，尾部斜率收敛",
+        "interval": {"start_row": 2, "end_row": 9},
+        "baseline": {"value": 0.21, "method": "robust_median", "kind": "statistical"},
+        "fit": {"method": "OLS", "slope": 0.012, "r2": 0.72, "total_change": 0.096},
+        "noise_estimate": {"method": "technical_replicate_pooled_mad", "value": 0.012, "source": "replicate_id"},
+        "threshold": {"value": 3.5, "source": "default_robust"},
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 2},
+        "derivation": "取第 2 到 9 行读数，稳健中位数 0.21，1.4826 乘 MAD 得 0.012，OLS 斜率 0.012 每行，尾部斜率 0.002 每行",
+        "caveat": "第 9 行接近量程上限，线性段结论不外推到饱和区"
+      }
+    ],
+    "anomaly_points": [
+      {
+        "object": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7, "channel": "C2"},
+        "degree": {"robust_z": 4.1, "relative_deviation": 0.19},
+        "threshold": {"value": 3.5, "iqr_k": 1.5, "source": "default_robust"},
+        "relation_to_control": "相对同通道技术重复中位数偏离 0.19",
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7},
+        "derivation": "第 7 行读数减去全列中位数 0.21，除以 1.4826 乘 MAD 得 4.1，超过默认稳健阈值 3.5",
+        "caveat": "统计偏离不等于实验异常；通道归属来自 channel 列，需交叉通道复核"
+      }
+    ],
+    "possible_causes": [
+      {
+        "id": "cause-channel-C2",
+        "label": "通道 C2 组间偏移",
+        "evidence_strength": "moderate",
+        "support_evidence": [
+          {"claim": "C2 组中位数高于总体中位数", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "channel"}, "value": 0.05}
+        ],
+        "refuting_evidence": [
+          {"claim": "已核对 instrument 列，两个通道共用同一设备", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "instrument"}},
+          {"claim": "尚未核对操作者轮班记录", "status": "not_yet_excluded"}
+        ],
+        "confounders": ["孔位布局", "加样顺序"],
+        "correlation_not_causation": "通道相关不等于通道原因",
+        "discriminating_experiment": "交叉通道重跑同一样本并随机化孔位，若偏离随样本走则不随通道走",
+        "testability": "high",
+        "status": "candidate_needs_verification",
+        "caveat": "混杂因素为孔位与加样顺序；相关不等于因果；判别性实验为交叉通道随机化重跑"
+      }
+    ],
+    "verification_steps": [
+      {
+        "id": "verify-row-7",
+        "priority": "high",
+        "checks": [
+          {
+            "action": "回读第 7 行原始单元格并与本文件记录比对",
+            "target_file": "/input/generic_readout.csv",
+            "sheet": "table",
+            "column": "signal_reading",
+            "rows": [7],
+            "expected": "读数与本文件 derivation 记录一致",
+            "executable": true,
+            "confirm_criteria": "读数一致且通道列为 C2",
+            "refute_criteria": "读数不一致或通道列不是 C2，须重算并改写结论"
+          }
+        ]
+      }
+    ],
+    "followup_experiments": [
+      {
+        "id": "follow-cross-channel",
+        "change": "交叉通道并随机化孔位重跑同一批样本",
+        "addresses": ["cause-channel-C2"],
+        "expected": "分离通道效应与孔位效应",
+        "priority": "high"
+      }
+    ]
+  },
+  "six_elements": {
+    "hypothesis_variables": {"status": "provided", "note": "见 case.json 目标字段"},
+    "controls": {"status": "needs_confirmation", "note": "材料未明示对照类型"},
+    "equipment_materials_batches": {"status": "provided", "note": "见材料 instrument 与 channel 列"},
+    "time_cost": {"status": "not_provided"},
+    "parameter_ranges": {"status": "provided", "note": "观测序 2 到 9"},
+    "risks_anomalies": {"status": "provided", "note": "第 7 行候选与饱和区"}
+  },
+  "evidence": [
+    {
+      "source": "/input/generic_readout.csv",
+      "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7},
+      "claim": "读数来自原始表格第 7 行",
+      "kind": "primary_data",
+      "version": "as-provided"
+    }
+  ],
+  "uncertainty": {
+    "unresolved": [],
+    "assumptions": ["默认稳健阈值 3.5"],
+    "needs_confirmation": ["对照类型", "操作者轮班记录"],
+    "conflicts": [],
+    "limitations": ["重复数不足时波动估计精度有限"]
+  },
+  "routing": {
+    "status": "complete",
+    "reason": "五段齐全且证据要素完整",
+    "output_contract_fields": ["case_id", "status", "result", "evidence", "uncertainty"]
+  },
+  "change_record": [
+    {"step": "fact_ledger", "writer": "script", "version": "ledger-v1", "summary": "事实台账与契约最小骨架；未生成判读结论"},
+    {"step": "model_interpretation", "writer": "model", "version": "interpret-v1", "summary": "原子覆盖写整份结果，五段结论与证据卡齐全"}
+  ]
+}

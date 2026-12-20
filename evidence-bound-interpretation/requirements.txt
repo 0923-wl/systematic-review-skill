@@ -1,0 +1,17 @@
+# 依赖策略（contract.yaml rulings.依赖策略 / 蓝图 §8-7）
+# 必需：无。两个脚本仅使用 Python 标准库：
+#   argparse csv json os re statistics sys tempfile zipfile xml.etree pathlib
+# 因此默认安装无需 pip install，托管 python 3.13 可直接运行。
+
+# 可选增强：openpyxl
+#   用途：若要在脚本外校验或预览 XLSX。本包解析器不依赖它；
+#   缺失时自动使用 zipfile + xml.etree 标准库路径，功能完整。
+#   pip install openpyxl
+
+# 可选增强：PyYAML
+#   用途：发布阶段校验 frontmatter 的完整 YAML 解析；本包脚本不解析 YAML。
+#   缺失时校验器走随包精简解析器与快照，缺失无影响。
+#   pip install pyyaml
+
+# 平台工具（非脚本依赖）：pdf-text/render、ocr、scientific-python、office-renderer
+#   由运行环境提供；缺失时材料标 needs_platform_tool 并写入 uncertainty，不臆造内容。

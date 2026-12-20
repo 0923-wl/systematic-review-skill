@@ -1,0 +1,261 @@
+{
+  "_notice": "示意输出，非官方案例结果，不得当作答案；示例仅为演示，方法论领域无关。原则先行：先立基线再判方向，先估自然波动再判阈值，原因多候选且带排除过程，每条结论绑定真实行号与阈值来源。",
+  "case_id": "generic-case-001",
+  "status": "complete",
+  "valid": true,
+  "result": {
+    "trend": [
+      {
+        "claim": "在观测序 2 到 9 上判为单调走势，尾部斜率收敛但尚不足以判平台期",
+        "interval": {"start_row": 2, "end_row": 9},
+        "baseline": {"value": 0.21, "method": "robust_median", "kind": "statistical"},
+        "fit": {"method": "OLS", "slope": 0.012, "r2": 0.72, "total_change": 0.096},
+        "noise_estimate": {"method": "technical_replicate_pooled_mad", "value": 0.012, "source": "replicate_id"},
+        "threshold": {"value": 3.5, "source": "default_robust"},
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 2},
+        "derivation": "取第 2 到 9 行读数：稳健中位数 0.21，1.4826 乘组内 pooled MAD 得 0.012；OLS 斜率 0.012 每行，R 方 0.72，总变化 0.096 等于 8 倍 MAD；尾部斜率 0.002 每行大于 0.1 倍 MAD 的参考线，故不判平台期",
+        "caveat": "第 9 行接近量程上限，线性段结论不外推到饱和区"
+      }
+    ],
+    "anomaly_points": [
+      {
+        "object": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7, "channel": "C2", "well": "H7"},
+        "degree": {"robust_z": 4.1, "relative_deviation": 0.19},
+        "threshold": {"value": 3.5, "iqr_k": 1.5, "source": "default_robust"},
+        "relation_to_control": "相对同通道技术重复中位数偏离 0.19，空白对照同期无同类偏离",
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7},
+        "derivation": "第 7 行读数减去全列中位数 0.21 得差值，除以 1.4826 乘 MAD 得 4.1，超过默认稳健阈值 3.5；IQR 判据同时命中",
+        "caveat": "统计偏离不等于实验异常；通道归属来自 channel 列，孔位归属来自 well 列；需交叉通道复核"
+      }
+    ],
+    "possible_causes": [
+      {
+        "id": "cause-channel-C2",
+        "label": "通道 C2 的组间偏移",
+        "evidence_strength": "moderate",
+        "support_evidence": [
+          {"claim": "C2 组读数中位数高于总体中位数", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "channel"}, "value": 0.05},
+          {"claim": "偏离仅出现在 C2 的 H7 孔", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "well", "row": 7}}
+        ],
+        "refuting_evidence": [
+          {"claim": "已核对 instrument 列，两个通道共用同一设备，排除单设备漂移", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "instrument"}},
+          {"claim": "尚未核对操作者轮班记录", "status": "not_yet_excluded"}
+        ],
+        "confounders": ["孔位布局", "加样顺序"],
+        "correlation_not_causation": "通道相关不等于通道原因；同一通道内的孔位效应尚未排除",
+        "discriminating_experiment": "把同一批样本交叉分到 C1 与 C2 并随机化孔位重跑；若偏离随孔位走而不随通道走，则否证通道原因",
+        "testability": "high",
+        "status": "candidate_needs_verification",
+        "caveat": "混杂因素为孔位布局与加样顺序；相关不等于因果；判别性实验为交叉通道随机孔位重跑"
+      },
+      {
+        "id": "cause-saturation-edge",
+        "label": "量程边缘压缩导致尾部收敛",
+        "evidence_strength": "weak",
+        "support_evidence": [
+          {"claim": "末两行读数接近量程上限，极差明显小于前段", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 9}}
+        ],
+        "refuting_evidence": [
+          {"claim": "已核对技术重复，组内离散未见同步收缩", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "replicate_id"}},
+          {"claim": "尚未取得设备线性范围说明", "status": "not_yet_excluded"}
+        ],
+        "confounders": ["检测上限", "样品浓度"],
+        "correlation_not_causation": "读数贴近上限不等于饱和机制已证实",
+        "discriminating_experiment": "将样品稀释后重测；若恢复线性则说明边缘压缩，若仍收敛则否证",
+        "testability": "medium",
+        "status": "candidate_needs_verification",
+        "caveat": "混杂因素为检测上限与样品浓度；相关不等于因果；判别性实验为稀释重测"
+      }
+    ],
+    "verification_steps": [
+      {
+        "id": "verify-row-7",
+        "priority": "high",
+        "checks": [
+          {
+            "action": "回读第 7 行原始单元格并与本文件记录逐字段比对",
+            "target_file": "/input/generic_readout.csv",
+            "sheet": "table",
+            "column": "signal_reading",
+            "rows": [7],
+            "expected": "读数与 derivation 记录一致，且 channel 列为 C2、well 列为 H7",
+            "executable": true,
+            "confirm_criteria": "三项全部一致，确认读数与维度归属",
+            "refute_criteria": "任一不一致，推翻该异常点归属并重算稳健统计量"
+          },
+          {
+            "action": "按同规则对 C1 与 C2 分别重算稳健 z",
+            "target_file": "/input/generic_readout.csv",
+            "sheet": "table",
+            "column": "replicate_id",
+            "rows": [2, 9],
+            "expected": "仅 C2 出现超过阈值的候选行",
+            "executable": true,
+            "confirm_criteria": "重算结果支持通道候选",
+            "refute_criteria": "两通道均出现同类候选，则通道候选降级"
+          }
+        ]
+      }
+    ],
+    "followup_experiments": [
+      {
+        "id": "follow-cross-channel",
+        "change": "把同一批样本交叉分到 C1 与 C2，并随机化孔位重跑",
+        "addresses": ["cause-channel-C2"],
+        "expected": "分离通道效应与孔位效应",
+        "priority": "high"
+      },
+      {
+        "id": "follow-dilution",
+        "change": "将末段样品稀释后复测并加密采样点",
+        "addresses": ["cause-saturation-edge"],
+        "expected": "分离检测上限压缩与真实平台期",
+        "priority": "medium"
+      }
+    ]
+  },
+  "five_segments": {
+    "trend": [
+      {
+        "claim": "在观测序 2 到 9 上判为单调走势，尾部斜率收敛但尚不足以判平台期",
+        "interval": {"start_row": 2, "end_row": 9},
+        "baseline": {"value": 0.21, "method": "robust_median", "kind": "statistical"},
+        "fit": {"method": "OLS", "slope": 0.012, "r2": 0.72, "total_change": 0.096},
+        "noise_estimate": {"method": "technical_replicate_pooled_mad", "value": 0.012, "source": "replicate_id"},
+        "threshold": {"value": 3.5, "source": "default_robust"},
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 2},
+        "derivation": "取第 2 到 9 行读数：稳健中位数 0.21，1.4826 乘组内 pooled MAD 得 0.012；OLS 斜率 0.012 每行，R 方 0.72，总变化 0.096 等于 8 倍 MAD；尾部斜率 0.002 每行大于 0.1 倍 MAD 的参考线，故不判平台期",
+        "caveat": "第 9 行接近量程上限，线性段结论不外推到饱和区"
+      }
+    ],
+    "anomaly_points": [
+      {
+        "object": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7, "channel": "C2", "well": "H7"},
+        "degree": {"robust_z": 4.1, "relative_deviation": 0.19},
+        "threshold": {"value": 3.5, "iqr_k": 1.5, "source": "default_robust"},
+        "relation_to_control": "相对同通道技术重复中位数偏离 0.19，空白对照同期无同类偏离",
+        "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7},
+        "derivation": "第 7 行读数减去全列中位数 0.21 得差值，除以 1.4826 乘 MAD 得 4.1，超过默认稳健阈值 3.5；IQR 判据同时命中",
+        "caveat": "统计偏离不等于实验异常；通道归属来自 channel 列，孔位归属来自 well 列；需交叉通道复核"
+      }
+    ],
+    "possible_causes": [
+      {
+        "id": "cause-channel-C2",
+        "label": "通道 C2 的组间偏移",
+        "evidence_strength": "moderate",
+        "support_evidence": [
+          {"claim": "C2 组读数中位数高于总体中位数", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "channel"}, "value": 0.05},
+          {"claim": "偏离仅出现在 C2 的 H7 孔", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "well", "row": 7}}
+        ],
+        "refuting_evidence": [
+          {"claim": "已核对 instrument 列，两个通道共用同一设备，排除单设备漂移", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "instrument"}},
+          {"claim": "尚未核对操作者轮班记录", "status": "not_yet_excluded"}
+        ],
+        "confounders": ["孔位布局", "加样顺序"],
+        "correlation_not_causation": "通道相关不等于通道原因；同一通道内的孔位效应尚未排除",
+        "discriminating_experiment": "把同一批样本交叉分到 C1 与 C2 并随机化孔位重跑；若偏离随孔位走而不随通道走，则否证通道原因",
+        "testability": "high",
+        "status": "candidate_needs_verification",
+        "caveat": "混杂因素为孔位布局与加样顺序；相关不等于因果；判别性实验为交叉通道随机孔位重跑"
+      },
+      {
+        "id": "cause-saturation-edge",
+        "label": "量程边缘压缩导致尾部收敛",
+        "evidence_strength": "weak",
+        "support_evidence": [
+          {"claim": "末两行读数接近量程上限，极差明显小于前段", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 9}}
+        ],
+        "refuting_evidence": [
+          {"claim": "已核对技术重复，组内离散未见同步收缩", "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "replicate_id"}},
+          {"claim": "尚未取得设备线性范围说明", "status": "not_yet_excluded"}
+        ],
+        "confounders": ["检测上限", "样品浓度"],
+        "correlation_not_causation": "读数贴近上限不等于饱和机制已证实",
+        "discriminating_experiment": "将样品稀释后重测；若恢复线性则说明边缘压缩，若仍收敛则否证",
+        "testability": "medium",
+        "status": "candidate_needs_verification",
+        "caveat": "混杂因素为检测上限与样品浓度；相关不等于因果；判别性实验为稀释重测"
+      }
+    ],
+    "verification_steps": [
+      {
+        "id": "verify-row-7",
+        "priority": "high",
+        "checks": [
+          {
+            "action": "回读第 7 行原始单元格并与本文件记录逐字段比对",
+            "target_file": "/input/generic_readout.csv",
+            "sheet": "table",
+            "column": "signal_reading",
+            "rows": [7],
+            "expected": "读数与 derivation 记录一致，且 channel 列为 C2、well 列为 H7",
+            "executable": true,
+            "confirm_criteria": "三项全部一致，确认读数与维度归属",
+            "refute_criteria": "任一不一致，推翻该异常点归属并重算稳健统计量"
+          },
+          {
+            "action": "按同规则对 C1 与 C2 分别重算稳健 z",
+            "target_file": "/input/generic_readout.csv",
+            "sheet": "table",
+            "column": "replicate_id",
+            "rows": [2, 9],
+            "expected": "仅 C2 出现超过阈值的候选行",
+            "executable": true,
+            "confirm_criteria": "重算结果支持通道候选",
+            "refute_criteria": "两通道均出现同类候选，则通道候选降级"
+          }
+        ]
+      }
+    ],
+    "followup_experiments": [
+      {
+        "id": "follow-cross-channel",
+        "change": "把同一批样本交叉分到 C1 与 C2，并随机化孔位重跑",
+        "addresses": ["cause-channel-C2"],
+        "expected": "分离通道效应与孔位效应",
+        "priority": "high"
+      },
+      {
+        "id": "follow-dilution",
+        "change": "将末段样品稀释后复测并加密采样点",
+        "addresses": ["cause-saturation-edge"],
+        "expected": "分离检测上限压缩与真实平台期",
+        "priority": "medium"
+      }
+    ]
+  },
+  "six_elements": {
+    "hypothesis_variables": {"status": "provided", "note": "见 case.json 目标字段"},
+    "controls": {"status": "provided", "note": "空白对照用于排除基线漂移"},
+    "equipment_materials_batches": {"status": "provided", "note": "见材料 instrument 与 channel 列"},
+    "time_cost": {"status": "not_provided"},
+    "parameter_ranges": {"status": "provided", "note": "观测序 2 到 9"},
+    "risks_anomalies": {"status": "provided", "note": "第 7 行候选与量程边缘"}
+  },
+  "evidence": [
+    {
+      "source": "/input/generic_readout.csv",
+      "locator": {"file": "/input/generic_readout.csv", "sheet": "table", "column": "signal_reading", "row": 7},
+      "claim": "读数来自原始表格第 7 行",
+      "kind": "primary_data",
+      "version": "as-provided"
+    }
+  ],
+  "uncertainty": {
+    "unresolved": ["量程上限的具体数值未在材料给出"],
+    "assumptions": ["默认稳健阈值 3.5"],
+    "needs_confirmation": ["操作者轮班记录", "设备线性范围说明"],
+    "conflicts": [],
+    "limitations": ["重复数不足时波动估计精度有限"]
+  },
+  "routing": {
+    "status": "complete",
+    "reason": "五段齐全且证据要素完整的示意输出",
+    "output_contract_fields": ["case_id", "status", "result", "evidence", "uncertainty"]
+  },
+  "change_record": [
+    {"step": "fact_ledger", "writer": "script", "version": "ledger-v1", "summary": "事实台账与契约最小骨架；未生成判读结论"},
+    {"step": "model_interpretation", "writer": "model", "version": "interpret-v1", "summary": "原子覆盖写整份结果，五段结论与证据卡齐全"}
+  ]
+}
