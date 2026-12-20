@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""build_result.py v2.0 — 组装 /app/output/result.json（系统性文献综述 Skill）。
+"""build_result.py — 组装 /app/output/result.json（系统性文献综述 Skill）。
 
-v2 改进（相对 v1.0）：
-1. 容错模式：state.json 缺失/损坏时不再产出空壳——自动扫描 /app/output 与
-   /app/work 的实际产物文件，推断 status，并把可用文件登记进 outputs/sources；
-2. 始终成功：任何异常都不允许阻断 result.json 的写入（运行时中断也要留下
-   诚实的部分结果）；
-3. 自检结果合流：若 /app/work/self_check.json 存在（validate_artifacts.py 产出），
-   其摘要并入 notes，便于评审一屏看到自检结论；
-4. output_contract 兼容 dict 与「字段名列表」两种形态；字段值缺失标
-   unable_to_determine 并自动追加 uncertainty 说明。
+职责：把 /app/work 的各阶段产物组装成结构化结果，写入 /app/output/result.json。
+- 容错模式：state.json 缺失/损坏时自动扫描实际产物，推断 status，登记 outputs/sources，
+  绝不留下空壳结果；
+- 始终成功：任何异常都不阻断 result.json 写入（中断也留下诚实的部分结果）；
+- 摘要合流：self_check.json 与 evidence_check.json 的摘要并入 notes；
+- output_contract 兼容 dict 与字段名列表两种形态，缺失字段标 unable_to_determine
+  并追加 uncertainty 说明。
 
-state.json 约定格式（Agent 在阶段 0-7 维护；缺失时进入容错模式）：
+state.json 约定格式（Agent 维护；缺失时进入容错模式）：
 {
   "case_id": "...", "status": "running|completed|partial|failed",
-  "mode": "A|B|C",
   "outputs": {...}, "contract_fields": {...},
   "uncertainty": [...], "change_records": [...], "notes": "..."
 }
@@ -118,11 +115,14 @@ def main():
     notes = state.get("notes")
     if not notes:
         mode = state.get("mode", "?")
-        notes = (f"result.json 由 build_result.py v2.0 生成（执行模式 {mode}）；"
+        notes = (f"result.json 由 build_result.py 生成（执行模式 {mode}）；"
                  "计数与论断回链见 screening_log.csv 与 evidence_table.csv。")
     self_check = read_json(os.path.join(WORK, "self_check.json"))
     if isinstance(self_check, dict) and "summary" in self_check:
         notes += f" 自检：{self_check['summary']}"
+    ev_check = read_json(os.path.join(WORK, "evidence_check.json"))
+    if isinstance(ev_check, dict) and "summary" in ev_check:
+        notes += f" 证据链校验：{ev_check['summary']}"
 
     result = {
         "case_id": case_id,
