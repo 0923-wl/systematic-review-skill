@@ -2,7 +2,7 @@
 
 ## Golden rule
 
-The authoritative field list for `/app/output/result.json` is the `output_contract` block
+The authoritative field list for `result.json` is the `output_contract` block
 inside the **real** `/input/case.json`. Read it with:
 
 ```bash
