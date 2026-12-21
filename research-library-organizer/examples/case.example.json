@@ -1,0 +1,18 @@
+{
+  "case_id": "example-case-001",
+  "task": "整理一个混杂的科研资料库：按类型/年份/主题分类，补齐元数据，统一命名，去重并区分版本，生成可检索清单。",
+  "input": {
+    "material_dir": "/input/materials",
+    "note": "示例输入结构，仅示意接口；正式案例由平台提供。"
+  },
+  "output_contract": {
+    "fields": [
+      "case_id",
+      "status",
+      "result",
+      "files",
+      "uncertainty",
+      "sources"
+    ]
+  }
+}
