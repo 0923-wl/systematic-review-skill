@@ -16,6 +16,9 @@ Subcommands:
   naming      derive convention names with degrade rules
   apply       generate and execute a reversible, idempotent move plan
   manifest    build searchable inventory + before/after comparison
+  relations   resolve aliases + version notes from case.json and metadata
+  search      answer the case's searches/questions over a built index
+  verify      verify recovery integrity (originals vs organized copies + undo)
   result      assemble result.json with all output_contract fields
   all         run the full pipeline in order
 """
@@ -34,7 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 TOOL = "library_organizer"
 
 # ---------------------------------------------------------------------------
@@ -862,6 +865,283 @@ def cmd_manifest(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# relations: aliases + administrative version notes (case-driven)
+# ---------------------------------------------------------------------------
+
+
+def _iter_case_records(obj: Any) -> List[Dict[str, Any]]:
+    """Collect dict records anywhere in case.json that look like file/document entries."""
+    found: List[Dict[str, Any]] = []
+    if isinstance(obj, dict):
+        keys = set(str(k).lower() for k in obj.keys())
+        if keys & {"id", "file", "path", "filename", "name", "doi", "title", "alias", "aliases"}:
+            found.append(obj)
+        for v in obj.values():
+            found.extend(_iter_case_records(v))
+    elif isinstance(obj, list):
+        for v in obj:
+            found.extend(_iter_case_records(v))
+    return found
+
+
+def _file_ids_in_case(rec: Dict[str, Any], inv_files: List[Dict[str, Any]]) -> List[str]:
+    """Map a case record to inventory file ids via path/filename/doi/title."""
+    matched: List[str] = []
+    path_candidates = [str(rec.get(k, "")).strip() for k in ("path", "file", "filename", "name")]
+    path_candidates = [p for p in path_candidates if p]
+    doi = clean_doi(str(rec.get("doi", "")))
+    for p in path_candidates:
+        doi = doi or clean_doi(p)
+    title_key = norm_title(str(rec.get("title", "")))
+    basenames = {Path(p).name for p in path_candidates}
+    for f in inv_files:
+        hit = False
+        if doi and clean_doi(str(f.get("metadata", {}).get("doi", ""))) == doi:
+            hit = True
+        if not hit and title_key and norm_title(f.get("filename", "")) == title_key:
+            hit = True
+        if not hit and f.get("filename") in basenames:
+            hit = True
+        if hit:
+            matched.append(f["id"])
+    return matched
+
+
+def cmd_relations(args: argparse.Namespace) -> int:
+    """Resolve aliases and administrative version notes from case.json + metadata.
+
+    Uses ONLY data provided by the case or read from the real files; never
+    invents aliases or version relationships. Each relation carries evidence.
+    """
+    work = Path(args.work)
+    case = read_json(args.case, {}) or {}
+    inv = read_json(work / "inventory.json", {}) or {}
+    files = inv.get("files", [])
+    records = _iter_case_records(case)
+
+    alias_groups: List[Dict[str, Any]] = []
+    version_notes: List[Dict[str, Any]] = []
+    seen_alias_sets = set()
+
+    for rec in records:
+        ids = _file_ids_in_case(rec, inv_files=files)
+        aliases = as_list(rec.get("aliases") or rec.get("alias") or rec.get("aka") or [])
+        aliases = [str(a) for a in aliases if str(a).strip()]
+        if aliases:
+            key = tuple(sorted(set(aliases + ids)))
+            if key not in seen_alias_sets:
+                seen_alias_sets.add(key)
+                alias_groups.append({
+                    "canonical_file_ids": ids,
+                    "aliases": aliases,
+                    "evidence": "case.json record alias/aliases field",
+                    "case_record_keys": sorted(list(rec.keys())),
+                })
+        for vk in ("version_note", "version_notes", "note", "revision", "status"):
+            val = rec.get(vk)
+            if val and ids:
+                version_notes.append({
+                    "file_ids": ids,
+                    "kind": vk,
+                    "value": val,
+                    "evidence": f"case.json record.{vk}",
+                })
+                break
+
+    # also capture version notes embedded in file metadata (from PDF/filename)
+    for f in files:
+        note = f.get("metadata", {}).get("note")
+        if note:
+            version_notes.append({
+                "file_ids": [f["id"]],
+                "kind": "note",
+                "value": note,
+                "evidence": f"inventory.json:files[{f['id']}].metadata.note",
+            })
+
+    out = {
+        "case_id": case.get("case_id") or inv.get("case_id", "unknown"),
+        "alias_groups": alias_groups,
+        "version_notes": version_notes,
+        "case_records_seen": len(records),
+        "policy": "aliases/version notes are taken only from case data or real file metadata; unresolved items are listed, never guessed",
+        "generated_at": now_iso(),
+    }
+    write_json(work / "relations.json", out)
+    print(json.dumps({"alias_groups": len(alias_groups), "version_notes": len(version_notes), "records": len(records)}, ensure_ascii=False))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# search: answer case searches/questions over a deterministic index
+# ---------------------------------------------------------------------------
+
+
+def _collect_queries(obj: Any) -> List[Dict[str, Any]]:
+    """Find search/question requests in case.json under common key names."""
+    out: List[Dict[str, Any]] = []
+    qkeys = ("search", "searches", "query", "queries", "question", "questions")
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            lk = str(k).lower()
+            if lk in qkeys:
+                if isinstance(v, (str, int, float)):
+                    out.append({"id": f"Q{len(out)+1:03d}", "text": str(v)})
+                elif isinstance(v, dict):
+                    txt = v.get("text") or v.get("query") or v.get("question") or v.get("q")
+                    if txt:
+                        out.append({"id": str(v.get("id", f"Q{len(out)+1:03d}")), "text": str(txt), "raw": v})
+                elif isinstance(v, list):
+                    for item in v:
+                        if isinstance(item, str):
+                            out.append({"id": f"Q{len(out)+1:03d}", "text": item})
+                        elif isinstance(item, dict):
+                            txt = item.get("text") or item.get("query") or item.get("question") or item.get("q")
+                            if txt:
+                                out.append({"id": str(item.get("id", f"Q{len(out)+1:03d}")), "text": str(txt), "raw": item})
+            out.extend(_collect_queries(v))
+    elif isinstance(obj, list):
+        for v in obj:
+            out.extend(_collect_queries(v))
+    return out
+
+
+def _query_score(query: str, f: Dict[str, Any], alias_text: str = "") -> Tuple[int, List[str]]:
+    """Simple transparent token-overlap score over real metadata fields."""
+    toks = [t for t in re.split(r"[^0-9a-z\u4e00-\u9fff]+", query.lower()) if len(t) >= 2]
+    if not toks:
+        return 0, []
+    hay = " ".join(str(f.get("metadata", {}).get(k, "")) for k in ("title", "authors", "journal", "doi", "note"))
+    hay += " " + f.get("filename", "") + " " + alias_text
+    low = hay.lower()
+    hits = [t for t in toks if t in low]
+    return len(hits), hits
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    """Build a deterministic search index and answer the case's queries."""
+    work = Path(args.work)
+    case = read_json(args.case, {}) or {}
+    inv = read_json(work / "inventory.json", {}) or {}
+    files = inv.get("files", [])
+    rel = read_json(work / "relations.json", {}) or {}
+    alias_by_id: Dict[str, List[str]] = {}
+    for g in rel.get("alias_groups", []):
+        for fid in g.get("canonical_file_ids", []):
+            alias_by_id.setdefault(fid, []).extend(g.get("aliases", []))
+
+    index = []
+    for f in files:
+        m = f.get("metadata", {})
+        index.append({
+            "file_id": f["id"],
+            "filename": f.get("filename", ""),
+            "title": m.get("title", ""),
+            "authors": m.get("authors", ""),
+            "year": m.get("year", ""),
+            "journal": m.get("journal", ""),
+            "doi": m.get("doi", ""),
+            "doc_type": f.get("doc_type", ""),
+            "aliases": alias_by_id.get(f["id"], []),
+            "sha256": f.get("sha256", ""),
+        })
+    write_json(work / "search_index.json", {
+        "case_id": inv.get("case_id", "unknown"),
+        "documents": index,
+        "count": len(index),
+        "generated_at": now_iso(),
+    })
+
+    queries = _collect_queries(case)
+    if args.query:
+        queries.append({"id": f"QCLI{len(queries)+1:03d}", "text": args.query})
+    answers = []
+    for q in queries:
+        ranked = []
+        for f in files:
+            score, hits = _query_score(q["text"], f, " ".join(alias_by_id.get(f["id"], [])))
+            if score > 0:
+                ranked.append({"file_id": f["id"], "score": score, "matched_tokens": hits,
+                               "filename": f.get("filename", ""),
+                               "evidence_refs": [f"search_index.json:documents[{f['id']}]"]})
+        ranked.sort(key=lambda r: (-r["score"], r["file_id"]))
+        answers.append({
+            "query_id": q["id"],
+            "query": q["text"],
+            "matches": ranked[:20],
+            "match_count": len(ranked),
+            "status": "answered" if ranked else "no_match",
+        })
+    out = {
+        "case_id": inv.get("case_id", "unknown"),
+        "answers": answers,
+        "query_count": len(answers),
+        "policy": "token-overlap over real metadata/filenames/aliases; no match is reported honestly, not fabricated",
+        "generated_at": now_iso(),
+    }
+    write_json(work / "search_results.json", out)
+    print(json.dumps({"queries": len(answers), "indexed": len(index)}, ensure_ascii=False))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# verify: recovery integrity (originals vs organized copies + undo plan)
+# ---------------------------------------------------------------------------
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """Verify that organized copies match originals by hash and undo is complete."""
+    work = Path(args.work)
+    out = Path(args.output)
+    inv = read_json(work / "inventory.json", {}) or {}
+    files = inv.get("files", [])
+    plan_data = read_json(work / "plan.json", {}) or {}
+    undo = read_json(work / "undo.json", {}) or {}
+    apply_sum = read_json(work / "apply_summary.json", {}) or {}
+
+    checks: List[Dict[str, Any]] = []
+    for f in files:
+        src = Path(f.get("abs_path", ""))
+        src_ok = src.exists() and (sha256_file(src) == f.get("sha256"))
+        checks.append({"file_id": f["id"], "check": "original_intact", "status": "pass" if src_ok else "fail",
+                       "path": str(src), "expected_sha256": f.get("sha256")})
+
+    for step in plan_data.get("plan", []):
+        dst = Path(step.get("dst", ""))
+        exp = step.get("sha256")
+        if dst.exists():
+            ok = sha256_file(dst) == exp
+            checks.append({"file_id": step.get("file_id"), "check": "organized_copy_intact",
+                           "status": "pass" if ok else "fail", "path": str(dst), "expected_sha256": exp})
+        else:
+            checks.append({"file_id": step.get("file_id"), "check": "organized_copy_intact",
+                           "status": "not_applicable", "path": str(dst), "detail": "dry_run_or_move_mode"})
+
+    done = apply_sum.get("done", 0)
+    undo_count = len(undo.get("undo", []))
+    undo_complete = done == undo_count
+    checks.append({"file_id": None, "check": "undo_completeness",
+                   "status": "pass" if undo_complete else "fail",
+                   "detail": f"done={done}, undo_entries={undo_count}"})
+
+    fails = [c for c in checks if c["status"] == "fail"]
+    report = {
+        "case_id": inv.get("case_id", "unknown"),
+        "checks": checks,
+        "check_count": len(checks),
+        "failures": len(fails),
+        "recovery_ok": len(fails) == 0,
+        "policy": "verification recomputes hashes from real files; no status is assumed without a check",
+        "generated_at": now_iso(),
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    write_json(out / "verification.json", report)
+    write_json(work / "verification.json", report)
+    print(json.dumps({"checks": len(checks), "failures": len(fails), "recovery_ok": report["recovery_ok"]}, ensure_ascii=False))
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # result
 # ---------------------------------------------------------------------------
 
@@ -876,6 +1156,9 @@ def cmd_result(args: argparse.Namespace) -> int:
     ded = read_json(work / "dedupe.json", {}) or {}
     nam = read_json(work / "naming.json", {}) or {}
     apply_sum = read_json(work / "apply_summary.json", {}) or {}
+    rel = read_json(work / "relations.json", {}) or {}
+    search_res = read_json(work / "search_results.json", {}) or {}
+    verify = read_json(work / "verification.json", {}) or {}
     log = []
     lp = work / "operation_log.jsonl"
     if lp.exists():
@@ -911,6 +1194,10 @@ def cmd_result(args: argparse.Namespace) -> int:
         "operation_log.jsonl": work / "operation_log.jsonl",
         "undo.json": work / "undo.json",
         "plan.json": work / "plan.json",
+        "relations.json": work / "relations.json",
+        "search_index.json": work / "search_index.json",
+        "search_results.json": work / "search_results.json",
+        "verification.json": work / "verification.json",
     }
     staged: List[str] = []
     for fname, src in stage_map.items():
@@ -930,6 +1217,10 @@ def cmd_result(args: argparse.Namespace) -> int:
         "plan": "plan.json",
         "manifest": "manifest.csv",
         "before_after": "before_after.json",
+        "relations": "relations.json",
+        "search_index": "search_index.json",
+        "search_results": "search_results.json",
+        "verification": "verification.json",
     }
     sources = []
     for f in inv.get("files", []):
@@ -951,6 +1242,11 @@ def cmd_result(args: argparse.Namespace) -> int:
             "operations_done": apply_sum.get("done", 0),
             "operations_planned": apply_sum.get("planned", 0),
             "conflicts": len(conflicts),
+            "alias_groups": len(rel.get("alias_groups", [])),
+            "version_notes": len(rel.get("version_notes", [])),
+            "queries_answered": len(search_res.get("answers", [])),
+            "verification_failures": verify.get("failures", 0),
+            "recovery_ok": verify.get("recovery_ok", None),
         },
         "routing": {
             "uncertainty": uncertainties,
@@ -973,6 +1269,15 @@ def cmd_result(args: argparse.Namespace) -> int:
         "evidence": sources,
         "reversible": True,
         "idempotent": True,
+        # case-driven relationship / search / recovery capabilities
+        "relations": rel,
+        "alias_groups": rel.get("alias_groups", []),
+        "version_notes": rel.get("version_notes", []),
+        "search_index": read_json(work / "search_index.json", {}) or {},
+        "search_results": search_res,
+        "queries": search_res.get("answers", []),
+        "verification": verify,
+        "recovery_ok": verify.get("recovery_ok", None),
     }
     contract = case.get("output_contract")
     if isinstance(contract, dict):
@@ -998,6 +1303,16 @@ def cmd_result(args: argparse.Namespace) -> int:
             "sources": sources,
             "evidence": sources,
             "deliverables": deliverables,
+            "relations": rel,
+            "aliases": rel.get("alias_groups", []),
+            "alias_groups": rel.get("alias_groups", []),
+            "version_notes": rel.get("version_notes", []),
+            "search": search_res,
+            "search_results": search_res,
+            "queries": search_res.get("answers", []),
+            "verification": verify,
+            "recovery": verify,
+            "recovery_ok": verify.get("recovery_ok", None),
         }
         for key in mapping:
             if key in contract or key in as_list(fields):
@@ -1029,6 +1344,9 @@ def cmd_all(args: argparse.Namespace) -> int:
     steps.append(("naming", ["naming"] + base + (["--template", args.template] if args.template else [])))
     steps.append(("apply", ["apply"] + base + ["--output", args.output, "--mode", args.mode] + (["--apply-root", args.apply_root] if args.apply_root else []) + (["--dry-run"] if args.dry_run else [])))
     steps.append(("manifest", ["manifest"] + base + ["--output", args.output]))
+    steps.append(("relations", ["relations"] + base))
+    steps.append(("search", ["search"] + base + (["--query", args.query] if getattr(args, "query", None) else [])))
+    steps.append(("verify", ["verify"] + base + ["--output", args.output]))
     steps.append(("result", ["result"] + base + ["--output", args.output]))
     for name, sub in steps:
         flat = [x for grp in sub for x in (grp if isinstance(grp, list) else [grp])]
@@ -1081,6 +1399,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("manifest")
     common(sp, with_output=True)
 
+    sp = sub.add_parser("relations")
+    common(sp)
+
+    sp = sub.add_parser("search")
+    common(sp)
+    sp.add_argument("--query", default=None)
+
+    sp = sub.add_parser("verify")
+    common(sp, with_output=True)
+
     sp = sub.add_parser("result")
     common(sp, with_output=True)
 
@@ -1092,6 +1420,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--apply-root", default=None)
     sp.add_argument("--mode", choices=["copy", "move"], default="copy")
     sp.add_argument("--dry-run", action="store_true")
+    sp.add_argument("--query", default=None)
     return p
 
 
@@ -1106,6 +1435,9 @@ def main_impl(argv: Optional[List[str]] = None) -> int:
         "naming": cmd_naming,
         "apply": cmd_apply,
         "manifest": cmd_manifest,
+        "relations": cmd_relations,
+        "search": cmd_search,
+        "verify": cmd_verify,
         "result": cmd_result,
         "all": cmd_all,
     }

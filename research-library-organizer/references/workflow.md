@@ -4,7 +4,7 @@
 
 对每个案例，交付一份能独立复核的整理结果：每份文件的归属与标签可用原文核对；命名/去重/移动留下可回滚记录；换一批同类文件重跑得到一致结果。评分看实际文件系统改动 + 可核验记录，文字自述不能替代运行证据。
 
-## 八步流水线
+## 十一步流水线
 
 1. **probe**：读 case.json，递归发现输入目录/文件清单字段，记录 output_contract 与 case_id。
 2. **inventory**：递归扫描，逐文件算 sha256、记录大小/权限/可读性；PDF 用 pypdf 提取元数据与正文线索，解析失败降级到原始字节 regex；合并元数据并标注每个字段的出处（pdf_metadata_or_text / filename_inferred）与缺失字段。
@@ -13,7 +13,10 @@
 5. **naming**：按模板生成规范名，缺失字段降级为 NOAUTHOR/ND/NOTITLE/NODOI 占位符，特殊字符清洗、超长截断、保留 CJK。
 6. **apply**：生成 move/copy 计划，默认 copy 保留原件；目标存在且哈希相同→幂等跳过，内容不同→conflict 保留双方；逐条写日志，生成逆序 undo。
 7. **manifest**：生成逐文件清单（六类要素）、CSV 可检索表、前后对照。
-8. **result**：装配 result.json，保留 output_contract，状态与冲突/缺失一致，把 work 产物复制到 output 并声明真实路径。
+8. **relations**：从 case.json 任意记录的 aliases/alias/aka 解析别名分组，从 version_note/version_notes/revision/status 与文件元数据 note 收集版本说明，映射到 file_id 并带证据。
+9. **search**：对真实元数据/别名建 search_index.json，回答 case.json 的 queries/questions/searches（或 --query），token 重叠打分，输出命中与证据指针，无命中如实标注。
+10. **verify**：重算原件/整理副本 SHA-256，核对 undo 完整性，逐项 pass/fail，输出 recovery_ok。
+11. **result**：装配 result.json，保留 output_contract，状态与冲突/缺失一致，把 work 产物复制到 output 并声明真实路径；包含 relations/queries/verification 字段。
 
 ## 人工增强的判据
 

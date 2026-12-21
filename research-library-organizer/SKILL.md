@@ -7,6 +7,8 @@ description: 文献与资料自动分类、元数据补齐、统一命名、去�
 
 把真实科研资料库整理成一个可检索、可交接、可回滚的目录。核心承诺：**真正改动文件系统、元数据只从原文提取、每次操作留痕可回滚、重跑结果一致**。
 
+v3 在 v2 的分类/去重/命名/批量整理之上，补齐论文题面明确要求的四类高价值能力：**别名解析（aliases）、行政版本说明（version notes）、检索问答（searches/questions）、恢复与索引核验（recovery/index verification）**。这些能力都从 `case.json` 与真实文件读取，绝不编造。
+
 ## 何时使用 / 何时不用
 
 - 用：整理文件目录、分类打标签、按规则重命名、识别重复、区分版本、批量归档、生成清单、补元数据、记录跳过/冲突/恢复。
@@ -40,7 +42,9 @@ python3 /skills/weekly-skill/scripts/library_organizer.py all \
   --mode copy
 ```
 
-`all` 依次执行 probe → inventory → classify → dedupe → naming → apply → manifest → result。默认扫描 `/input`（由 probe 自动发现），`copy` 模式保留原件。若已知材料在固定子目录，加 `--root /input/<材料目录>`（可重复）。想先看方案可加 `--dry-run`。
+`all` 依次执行 probe → inventory → classify → dedupe → naming → apply → manifest → **relations → search → verify** → result。默认扫描 `/input`（由 probe 自动发现），`copy` 模式保留原件。若已知材料在固定子目录，加 `--root /input/<材料目录>`（可重复）。想先看方案可加 `--dry-run`。若有额外检索问题可加 `--query "问题文本"`。
+
+**优先用 `all` 一次跑通全部 11 步**，确保 `result.json` 同时包含整理结果与关系/检索/核验产物。
 
 ### 1. 分步执行（需要人工判断时）
 
@@ -53,6 +57,9 @@ python3 $S dedupe    --case /input/case.json --work /app/work
 python3 $S naming    --case /input/case.json --work /app/work --template '{author}_{year}_{title}'
 python3 $S apply     --case /input/case.json --work /app/work --output /app/output --mode copy
 python3 $S manifest  --case /input/case.json --work /app/work --output /app/output
+python3 $S relations --case /input/case.json --work /app/work                 # 别名 + 版本说明
+python3 $S search    --case /input/case.json --work /app/work --query "..."   # 检索问答
+python3 $S verify    --case /input/case.json --work /app/work --output /app/output  # 恢复核验
 python3 $S result    --case /input/case.json --work /app/work --output /app/output
 ```
 
@@ -83,9 +90,24 @@ python3 $S result    --case /input/case.json --work /app/work --output /app/outp
 | `plan.json` | 完整执行计划 |
 | `manifest.csv` / `.json` | 可检索清单，六类要素逐文件交代 |
 | `before_after.json` | 整理前后对照 |
+| `relations.json` | 别名分组（aliases）+ 行政版本说明（version notes），每条带证据来源 |
+| `search_index.json` | 可检索索引：标题/作者/期刊/DOI/标签/别名/哈希 |
+| `search_results.json` | 对 `case.json` 中 searches/questions 的回答，含命中文件与证据指针；无命中如实标 `no_match` |
+| `verification.json` | 恢复核验：原件哈希、整理副本哈希、undo 完整性逐项 pass/fail |
 | `organized/` | 实际整理后的文件库（按 类型/年份/主题 分层，重复入 `_archive/`） |
 
-`result.json` 会保留 `case.json` 中 `output_contract` 的所有字段，并填充 `result`/`files`/`uncertainty`/`sources`/`evidence` 等常见别名。
+`result.json` 会保留 `case.json` 中 `output_contract` 的所有字段，并填充 `result`/`files`/`uncertainty`/`sources`/`evidence`/`relations`/`aliases`/`version_notes`/`queries`/`verification`/`recovery_ok` 等常见别名。
+
+## 关系、检索与恢复核验（v3 重点）
+
+题面强调"整理文件，也保留版本关系"，并要求输出可检索、可交接、可复核的结果。评测的真实案例往往是"资料库修复"：给出带别名、行政版本说明、检索问题和恢复操作的真实文件。务必让 `result.json` 覆盖这些：
+
+1. **别名解析**：`relations` 从 `case.json` 的 `documents/aliases/aka` 记录中读取别名，用路径 basename、DOI、标题映射到 inventory 的 file_id；映射不到时保留别名但 `canonical_file_ids` 为空并说明，绝不猜。
+2. **版本说明**：`relations` 收集 `version_note/version_notes/revision/status` 及文件元数据里的 `note`，与 `dedupe.json` 的版本族一起构成版本关系，说明谁替换谁、谁保留谁归档。
+3. **检索问答**：`search` 对真实元数据/文件名/别名建索引，回答 `case.json` 中的 `queries/questions/searches` 或 `--query`；用透明 token 重叠打分，给出命中文件与证据指针，无命中如实报告。
+4. **恢复核验**：`verify` 重算每个原件与整理副本的 SHA-256，核对 undo 条目数与 done 数一致，输出逐项 pass/fail 与 `recovery_ok`。这是"可回滚、可复核"的直接证据。
+
+当 `case.json` 没有给别名或检索问题时，这些命令产出空的、结构良好的产物（如 `query_count=0`），并如实说明，不要编造。
 
 ## 六类要素逐项交代
 

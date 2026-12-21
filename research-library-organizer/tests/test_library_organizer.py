@@ -98,6 +98,40 @@ class LibraryOrganizerTests(unittest.TestCase):
         self.assertGreater(len(undo["undo"]), 0)
         self.assertTrue(all("src" in u and "dst" in u for u in undo["undo"]))
 
+    def test_relations_aliases_and_version_notes(self):
+        case = {"case_id": "t-rel", "documents": [
+            {"path": str(self.lib / "catalyst_2023.pdf"),
+             "aliases": ["Catalyst Design 2023", "jcat-2023-design"],
+             "version_note": "v2 supersedes v1"},
+        ]}
+        self.case.write_text(json.dumps(case), encoding="utf-8")
+        res = self.full()
+        rel = json.loads((self.out / "relations.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(rel["alias_groups"]), 1)
+        self.assertTrue(any("Catalyst Design 2023" in g["aliases"] for g in rel["alias_groups"]))
+        self.assertTrue(any("supersedes" in str(v["value"]) for v in rel["version_notes"]))
+        self.assertIn("alias_groups", res)
+        self.assertIn("version_notes", res)
+
+    def test_search_answers_query_with_evidence(self):
+        case = {"case_id": "t-search", "queries": ["catalyst design"]}
+        self.case.write_text(json.dumps(case), encoding="utf-8")
+        res = self.full()
+        sres = json.loads((self.out / "search_results.json").read_text(encoding="utf-8"))
+        self.assertEqual(sres["query_count"], 1)
+        self.assertTrue(any(a["status"] == "answered" for a in sres["answers"]))
+        answered = next(a for a in sres["answers"] if a["matches"])
+        self.assertTrue(all("evidence_refs" in m for m in answered["matches"]))
+        self.assertIn("queries", res)
+
+    def test_verification_passes_on_clean_run(self):
+        res = self.full()
+        ver = json.loads((self.out / "verification.json").read_text(encoding="utf-8"))
+        self.assertTrue(ver["recovery_ok"])
+        self.assertEqual(ver["failures"], 0)
+        self.assertGreater(ver["check_count"], 0)
+        self.assertTrue(res["recovery_ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

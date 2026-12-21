@@ -1,10 +1,21 @@
 {
   "case_id": "example-case-001",
-  "task": "整理一个混杂的科研资料库：按类型/年份/主题分类，补齐元数据，统一命名，去重并区分版本，生成可检索清单。",
+  "task": "整理一个混杂的科研资料库：按类型/年份/主题分类，补齐元数据，统一命名，去重并区分版本，解析别名与版本说明，回答检索问题，并验证恢复。",
   "input": {
     "material_dir": "/input/materials",
     "note": "示例输入结构，仅示意接口；正式案例由平台提供。"
   },
+  "documents": [
+    {
+      "path": "/input/materials/attention_2017.pdf",
+      "aliases": ["Attention Is All You Need", "NIPS 2017 transformer"],
+      "version_note": "正式会议版；预印本 arXiv:1706.03762 已归档"
+    }
+  ],
+  "queries": [
+    "哪份文件是 transformer 相关的？",
+    "attention 2017 的正式版和预印本分别在哪？"
+  ],
   "output_contract": {
     "fields": [
       "case_id",
@@ -12,7 +23,11 @@
       "result",
       "files",
       "uncertainty",
-      "sources"
+      "sources",
+      "relations",
+      "version_notes",
+      "queries",
+      "verification"
     ]
   }
 }
