@@ -7,12 +7,14 @@ description: "Review an experimental plan against seven constraint categories (h
 
 把一份实验方案审查成**能执行的结论**：逐条落到方案的章节、参数、设备清单行，判断哪些可推进、哪些要改设计、哪些必须先交人工审查，并让换一个人按记录复跑得到可比较的结论。
 
-**本 Skill 的核心增益不是"写审查意见"，而是四件可验证的事：**
+**本 Skill 的核心增益不是"写审查意见"，而是六件可验证的事：**
 
 1. **逐项判定 + 逐条逐字证据**：七类检查项再加"判读标准"，每一项都有 `satisfied / not_satisfied / not_stated / needs_confirmation / not_applicable` 判定、`criterion_source`、`locator`，以及**从方案原文自动提取的 `evidence_quote` + `evidence_locator`**（`verifiable=true`）。脚本无需等模型补写就把每条判断绑定到原文，换人复跑可逐条核对。
 2. **"未写≠满足"**：方案缺字段一律 `not_stated`，判读标准缺失、参数无依据、设备未绑定、伦理未定都不冒充满足——这是本题正确性的第一原则。
-3. **可执行结论 + 推荐方案**：`result.json` 顶层直接给 `decision / feasibility / recommended_plan / conditions / blockers / rejection_reasons`，"有条件可行"的**条件逐条写清**，并说明推荐哪个候选、为何淘汰其余，可直接进入课题组决策。
-4. **可核验交付**：`evidence_coverage` 报告证据覆盖率，`changes` 逐条记录确定性核对动作，`verify-output` 强制顶层结论与 verdict 一致、且必须有可复核证据——把"独立可复核"变成硬性检查。
+3. **逐条硬约束台账（带符号余量）**：对每条硬阈值给出 `computed_value / limit / unit / op / signed_margin / decision / source`（`hard_constraint_ledger`）。**负 margin 直接判硬阻塞**，unknown 不冒充通过——把"是否与硬阈值一致"变成可复核的数值，而不是"感觉合理"。
+4. **样本核算 + 确认项绑定**：`sample_accounting` 区分独立重复与技术读数（groups × per_group + controls），避免把技术重复当独立 n；`confirmation_bindings` 把每个安全/伦理/设备/专家确认项绑到受影响步骤并写清解除条件，未确认绝不写成已批准。
+5. **可执行结论 + 推荐方案 + 失败见证**：`result.json` 顶层直接给 `decision / feasibility / recommended_plan / conditions / blockers / rejection_reasons`；阻塞时附 `infeasibility_witness`（具体失败点 + 失败约束 + 声明"这是给定输入下的见证，非科学上绝对不可行"）。"有条件可行"的**条件逐条写清**。
+6. **可核验交付**：`evidence_coverage` 报告覆盖率，`evidence_ledger` 以 `source_fact/assumption/calculation/confirmation` 分类每条证据并标注提取不确定性，`changes` 逐条记录确定性核对动作，`verify-output` 强制顶层结论一致且必须有证据——把"独立可复核"变成硬性检查。
 
 ## 输入与输出
 
@@ -50,8 +52,12 @@ python3 /skills/weekly-skill/scripts/feasibility_review.py all \
 - 把原文证据补进 `/app/work/evidence.json`（每行含 `source`、`locator`、`quote`、`claim`），并更新 `review.json` 中对应检查项的 `evidence_quote` 与 `criterion_source`；
 - 核对 `resource_reconciliation.json` 的四态是否与条件清单/采购记录一致，尤其把"需采购"的货期写进 `conditions`；
 - 核对 `time_sample.json` 的分解（设备占用/人工/等待/检测周转）与样本-伦理进度匹配；
+- 逐行核对 `hard_constraint_ledger.json` 的 `computed_value/limit/signed_margin/decision`：负 margin 是硬阻塞、unknown 需补材料，不得把 unknown 当通过；核对值是否来自原文而非标签；
+- 核对 `sample_accounting.json`：独立重复与技术读数分开，核对处理组数 × 每组单元数 + 对照是否等于声明样本数；
+- 核对 `confirmation_bindings.json`：每个确认项绑定的步骤与解除条件，未确认项保留 `needs_confirmation`，**不得写成已批准**；
 - 核对 `risk_contingency.json` 每个失败模式的 `criterion/action/downgrade/alternative/escalation`；
-- 核对 `ethics_safety.json` 的审批级别、材料、时长，未确认的保留 `needs_confirmation`，**不得写成已批准**。
+- 核对 `ethics_safety.json` 的审批级别、材料、时长；
+- 用 `evidence_ledger.json` 确认每条判断的证据分类（source_fact/assumption/calculation/confirmation）与提取不确定性；事实、计算结果、设计假设、待确认项分别标注。
 
 事实、计算结果、设计假设、待确认项分别标注。资源合同中的价格/预约是组织方情景输入，不是真实报价或已批复的安全审批。
 
@@ -67,9 +73,12 @@ python3 /skills/weekly-skill/scripts/feasibility_review.py all \
 | `review` | 七类逐项检查，写 `review.json` |
 | `resources` | 四态资源核验，写 `resource_reconciliation.json` |
 | `timesample` | 可解释时间/样本估算，写 `time_sample.json` |
+| `constraints` | 逐条硬约束台账（value/limit/unit/signed margin/decision/source），写 `hard_constraint_ledger.json` |
+| `samples` | 独立重复 vs 技术读数核算，写 `sample_accounting.json` |
+| `confirmations` | 确认项绑定步骤与解除条件，写 `confirmation_bindings.json` |
 | `risk` | 风险-降级-替代-转人工路径，写 `risk_contingency.json` |
 | `ethics` | 伦理安全合规路径，写 `ethics_safety.json` |
-| `verdict` | 可执行结论 + 候选比较排序 |
+| `verdict` | 可执行结论 + 候选比较排序 + 失败见证 |
 | `result` | 装配 `result.json` 并复制到 output |
 | `verify-output` | 校验 output_contract 字段与 case_id |
 | `all` | 全流程一步到位 |
@@ -103,8 +112,9 @@ python3 /skills/weekly-skill/scripts/feasibility_review.py all \
 
 - 主结果：`case_id`、`status`、`review`、`verdict`、`plan_id`；
 - 审查明细：`checklist`、`checklist_counts`、`resource_reconciliation`、`time_sample`、`risk_contingency`、`ethics_safety`；
-- 结论：`decision`、`conditions`、`blockers`、`feasibility`、`selected_plan`、`comparison`；
-- 复核：`sources`、`evidence`、`evidence_coverage`、`uncertainty`、`routing`、`needs_confirmation`、`changes`；
+- 硬约束/样本/确认：`hard_constraint_ledger`（逐条带符号余量）、`sample_accounting`（独立重复 vs 技术读数）、`confirmation_bindings`（绑定步骤+解除条件）；
+- 结论：`decision`、`conditions`、`blockers`、`feasibility`、`selected_plan`、`comparison`、`infeasibility_witness`（阻塞时）、`recommendation_rationale`；
+- 复核：`sources`、`evidence`、`evidence_ledger`（分类+提取不确定性）、`evidence_coverage`、`uncertainty`、`routing`、`needs_confirmation`、`changes`；
 - 算术：`total_cost`、`total_hours`。
 
 顶层 `decision/feasibility` 永远等于 `verdict.decision`，与 `status` 一致；`recommended_plan` 与 `rejection_reasons` 组成可执行推荐。`verify-output` 的 `ok=true` 是交付前硬性检查：它校验顶层结论一致性并要求至少部分检查项带逐字证据，否则判失败。

@@ -74,7 +74,7 @@
         {"failure_mode": "退火炉未到货", "criterion": "采购交期超过排期起点", "action": "改用外协炉", "downgrade_path": "外协退火", "alternative": "箱式炉替代", "escalation": "通知PI调整排期"},
         {"failure_mode": "无信号", "criterion": "阳性对照无信号", "action": "检查试剂与仪器", "downgrade_path": "重做对照"}
       ],
-      "samples": {"source": "自建批次", "count": 15, "storage": "干燥避光"},
+      "samples": {"source": "自建批次", "count": 15, "storage": "干燥避光", "technical_readings": 2, "note": "15 为独立样本数；每个独立样本重复测量 2 次，技术读数不计为独立 n"},
       "ethics": {"status": "not_applicable"},
       "confirmations": {"safety": {"status": "needs_confirmation"}}
     },

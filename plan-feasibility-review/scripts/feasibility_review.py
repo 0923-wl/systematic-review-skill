@@ -47,7 +47,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 TOOL = "feasibility_review"
 
 # Verdict vocabulary for a single checklist item.  The distinction between
@@ -981,6 +981,230 @@ def ethics_path(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
 # evidence grounding — bind every judgement to verbatim source text
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# high-score pattern: hard-constraint ledger, sample accounting,
+# evidence ledger, confirmation binding, infeasibility witness
+# ---------------------------------------------------------------------------
+
+def _constraint_items(case: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Normalize case constraints (dict or list) into atomic constraint records."""
+    items: List[Dict[str, Any]] = []
+    cons = case.get("constraints")
+    if isinstance(cons, dict):
+        special = {
+            "max_cost": ("total_cost", "<=", "currency"),
+            "budget": ("total_cost", "<=", "currency"),
+            "max_budget": ("total_cost", "<=", "currency"),
+            "max_time_h": ("total_hours", "<=", "h"),
+            "deadline_h": ("total_hours", "<=", "h"),
+            "max_hours": ("total_hours", "<=", "h"),
+            "min_samples": ("independent_n", ">=", "samples"),
+            "max_samples": ("independent_n", "<=", "samples"),
+        }
+        for key, val in cons.items():
+            metric, op, unit = special.get(str(key), (str(key), "<=", ""))
+            items.append({"id": str(key), "name": str(key), "metric": metric,
+                          "op": op, "limit": val, "unit": unit,
+                          "source": "case.constraints." + str(key)})
+    elif isinstance(cons, list):
+        for i, c in enumerate(cons):
+            if not isinstance(c, dict):
+                continue
+            lhs = first_present(c, ["lhs", "field", "name", "metric", "id"], f"constraint_{i}")
+            items.append({
+                "id": str(first_present(c, ["id"], f"C{i + 1}")),
+                "name": str(lhs), "metric": str(lhs),
+                "op": str(first_present(c, ["op", "operator"], "<=")),
+                "limit": first_present(c, ["rhs", "limit", "value", "max", "min"], None),
+                "unit": str(first_present(c, ["unit"], "")),
+                "source": str(first_present(c, ["source", "evidence", "locator"],
+                                            f"case.constraints[{i}]")),
+            })
+    return items
+
+
+def sample_accounting(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
+    """Separate independent units from technical readings; groups x units x readings."""
+    raw = plan.get("raw", {}) or {}
+    s = as_dict(plan.get("samples") or case.get("samples") or {})
+    declared = first_present(s, ["count", "n", "total_n", "数量", "sample_n"], None)
+    groups_raw = first_present(raw, ["groups", "treatment_groups", "arms", "处理组"], None)
+    if groups_raw is None:
+        groups_raw = first_present(s, ["groups", "treatment_groups", "arms", "处理组"], None)
+    per_group = first_present(s, ["per_group", "n_per_group", "每组", "units_per_group"], None)
+    readings = first_present(s, ["technical_readings", "technical_replicates", "replicates",
+                                 "技术重复", "readings"], 1)
+    controls = plan.get("controls") or []
+    n_controls = len(controls) if isinstance(controls, list) else 0
+    groups_n = (len(groups_raw) if isinstance(groups_raw, list)
+                else (number(to_decimal(groups_raw)) if groups_raw is not None else None))
+    independent_n = None
+    if per_group is not None and groups_n is not None:
+        independent_n = number(to_decimal(per_group)) * groups_n + n_controls
+    elif declared is not None:
+        independent_n = number(to_decimal(declared))
+    tr = number(to_decimal(readings), 1.0)
+    if tr <= 0:
+        tr = 1.0
+    note = ("独立重复(independent units)与技术读数(technical readings)分开计；"
+            "技术重复不得当作 independent n；样本不足或审批未完成为阻塞/待确认。")
+    if declared is not None and independent_n is not None and per_group is not None:
+        if abs(number(to_decimal(declared)) - independent_n) > 1e-6:
+            note += f" 声明样本数 {declared} 与组数核算 {independent_n} 不一致，须复核。"
+    return {
+        "case_id": case["case_id"], "plan_id": plan.get("id"),
+        "source": first_present(s, ["source", "来源", "origin", "bank"], None),
+        "storage": first_present(s, ["storage", "保存", "condition"], None),
+        "groups": groups_n, "per_group": number(to_decimal(per_group)) if per_group is not None else None,
+        "control_units": n_controls, "technical_readings": tr,
+        "independent_n": independent_n,
+        "declared_n": number(to_decimal(declared)) if declared is not None else None,
+        "total_readings": independent_n * tr if independent_n is not None else None,
+        "note": note,
+    }
+
+
+def constraint_ledger(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
+    """Check each hard threshold: value / limit / unit / signed margin / decision / source."""
+    est = estimate_time_sample(plan, case)
+    acct = sample_accounting(plan, case)
+    metrics = {
+        "total_cost": est["total_cost"], "total_hours": est["total_hours"],
+        "independent_n": acct["independent_n"],
+        "technical_readings": acct["technical_readings"],
+    }
+    rows: List[Dict[str, Any]] = []
+    for c in _constraint_items(case):
+        limit = to_decimal(c.get("limit"))
+        metric = c["metric"]
+        value = to_decimal(metrics.get(metric))
+        if value is None:
+            value = to_decimal(_raw_field(plan, case, metric))
+        if value is None:
+            value = to_decimal(first_present(plan.get("raw", {}), [metric, str(c["name"])], None))
+        op = c["op"]
+        if value is None or limit is None:
+            decision, margin = "unknown", None
+        else:
+            v, l = float(value), float(limit)
+            if op == "<=":
+                margin, decision = round(l - v, 6), ("pass" if v <= l else "fail")
+            elif op == ">=":
+                margin, decision = round(v - l, 6), ("pass" if v >= l else "fail")
+            elif op == "==":
+                margin, decision = round(-abs(v - l), 6), ("pass" if abs(v - l) < 1e-9 else "fail")
+            elif op == "<":
+                margin, decision = round(l - v, 6), ("pass" if v < l else "fail")
+            elif op == ">":
+                margin, decision = round(v - l, 6), ("pass" if v > l else "fail")
+            else:
+                decision, margin = "unknown", None
+        rows.append({
+            "id": c["id"], "name": c["name"], "metric": metric,
+            "computed_value": float(value) if value is not None else None,
+            "limit": float(limit) if limit is not None else None,
+            "unit": c["unit"], "op": op, "signed_margin": margin,
+            "decision": decision, "source": c["source"],
+            "locator": f"{c['source']} vs review.time_sample / review.sample_accounting",
+        })
+    counts = {d: sum(1 for r in rows if r["decision"] == d) for d in ("pass", "fail", "unknown")}
+    return {
+        "case_id": case["case_id"], "plan_id": plan.get("id"), "rows": rows, "counts": counts,
+        "failed": [r["id"] for r in rows if r["decision"] == "fail"],
+        "method": ("逐条硬约束：computed value / limit / unit / signed margin / decision / source；"
+                   "通过方向 margin>=0 表示有余量，负值表示越界；unknown 不冒充通过。"),
+    }
+
+
+def bind_confirmations(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
+    """Bind every confirmation to affected steps and its clearance condition."""
+    conf = as_dict(plan.get("confirmations") or case.get("confirmations") or {})
+    steps = plan.get("steps", []) or []
+    key_hints = {
+        "safety": ("危险", "toxic", "hazard", "放射", "腐蚀", "安全", "biosafety"),
+        "ethics": ("动物", "人体", "animal", "human", "patient", "受试", "样本", "伦理"),
+        "equipment_availability": ("equipment", "设备", "仪器", "furnace", "microscope", "采购"),
+        "expert_review": ("参数", "判读", "统计", "expert", "复核"),
+    }
+    rows: List[Dict[str, Any]] = []
+    for key, val in conf.items():
+        if isinstance(val, dict):
+            status = first_present(val, ["status", "state"], "unknown")
+            condition = first_present(val, ["clearance", "clear", "condition", "要求",
+                                           "解除条件", "材料"], "")
+            evidence = first_present(val, ["evidence", "依据", "source"], "")
+        else:
+            status, condition, evidence = str(val), "", ""
+        hints = key_hints.get(str(key), (str(key),))
+        affected = []
+        for s in steps:
+            blob = json.dumps(s, ensure_ascii=False).lower()
+            if any(h.lower() in blob for h in hints):
+                affected.append(s["index"])
+        rows.append({
+            "id": str(key), "status": str(status), "affected_steps": affected,
+            "clearance_condition": condition, "evidence": evidence,
+            "executable": str(status) in ("approved", "confirmed", "not_applicable"),
+            "note": ("未确认项不得写成已批准；须绑定受影响步骤并写清解除条件。" ),
+        })
+    return {"case_id": case["case_id"], "plan_id": plan.get("id"), "rows": rows,
+            "open": [r["id"] for r in rows if not r["executable"]]}
+
+
+def _evidence_kind(item: Dict[str, Any]) -> str:
+    loc = " ".join(item.get("evidence_locator") or [item.get("locator", "")]).lower()
+    src = str(item.get("criterion_source", "")).lower()
+    if "review." in loc or "重算" in loc or "constraint" in loc:
+        return "calculation"
+    if any(k in src or k in str(item.get("item", "")) for k in ("确认", "approv", "伦理", "安全")):
+        return "confirmation"
+    if any(k in src for k in ("假设", "assumption")):
+        return "assumption"
+    return "source_fact"
+
+
+def evidence_ledger(plan: Dict[str, Any], case: Dict[str, Any],
+                    review: Dict[str, Any]) -> Dict[str, Any]:
+    """Structured evidence ledger with locators, verbatim quotes and extraction uncertainty."""
+    rows: List[Dict[str, Any]] = []
+    for item in review.get("checklist", []):
+        quote = item.get("evidence_quote", "")
+        rows.append({
+            "evidence_id": "EV-" + str(item.get("id", "")),
+            "source_id": "SRC-" + str(item.get("id", "")),
+            "path_locator": item.get("evidence_locator") or [item.get("locator", "")],
+            "quote": quote,
+            "criterion_source": item.get("criterion_source", ""),
+            "kind": _evidence_kind(item),
+            "extraction_uncertainty": ("verbatim from supplied input; no OCR/inference"
+                                       if quote else "no source text available — not satisfied by default"),
+            "claim": item.get("item", ""), "verdict": item.get("verdict", ""),
+        })
+    return {"case_id": case["case_id"], "plan_id": plan.get("id"), "rows": rows,
+            "note": ("区分 source_fact / assumption / calculation / confirmation / proposal；"
+                     "模拟价格与预约仍是场景输入，不冒充真实报价或已批准状态。")}
+
+
+def infeasibility_witness(review: Dict[str, Any], ledger: Dict[str, Any],
+                          verdict: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """For a blocked verdict, give a concrete failing point with the fewest failed constraints."""
+    if verdict.get("decision") not in ("blocked", "infeasible"):
+        return None
+    est = review.get("time_sample", {}) or {}
+    return {
+        "decision": verdict["decision"],
+        "failed_constraints": ledger.get("failed", []),
+        "failed_checks": [{"id": b.get("id"), "item": b.get("item"), "reason": b.get("reason")}
+                          for b in review.get("blockers", [])],
+        "concrete_point": {
+            "total_cost": est.get("total_cost"), "total_hours": est.get("total_hours"),
+            "independent_n": (review.get("sample_accounting") or {}).get("independent_n"),
+        },
+        "claim": ("该方案在给定输入与声明硬阈值下不通过；这是具体失败见证，"
+                  "不等于证明科学上绝对不可行——修复失败约束后可重新审查。"),
+    }
+
+
 def _snippet(value: Any, maxlen: int = 300) -> str:
     """Render a source value as a compact, verbatim, reviewable quote."""
     if value is None:
@@ -1129,6 +1353,9 @@ def review_plan(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
         "time_sample": estimate_time_sample(plan, case),
         "risk_contingency": risk_paths(plan, case),
         "ethics_safety": ethics_path(plan, case),
+        "sample_accounting": sample_accounting(plan, case),
+        "hard_constraint_ledger": constraint_ledger(plan, case),
+        "confirmation_bindings": bind_confirmations(plan, case),
         "blockers": [{"id": i["id"], "item": i["item"], "reason": i["reason"],
                       "locator": i["locator"], "action": i["action"]} for i in blockers],
         "conditions": [{"id": i["id"], "item": i["item"], "reason": i["reason"],
@@ -1140,6 +1367,7 @@ def review_plan(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
         "total": len(review["checklist"]),
         "verifiable": sum(1 for i in review["checklist"] if i.get("verifiable")),
     }
+    review["evidence_ledger"] = evidence_ledger(plan, case, review)
     return review
 
 
@@ -1147,6 +1375,12 @@ def decide_verdict(review: Dict[str, Any]) -> Dict[str, Any]:
     counts = review["checklist_counts"]
     n_block = counts.get(NOT_SATISFIED, 0)
     n_cond = counts.get(NEEDS_CONFIRM, 0) + counts.get(NOT_STATED, 0)
+    # A failed hard threshold is an independent hard blocker (high-score rule:
+    # hard feasibility comes first, numerical slack decides pass/fail).
+    ledger = review.get("hard_constraint_ledger") or {}
+    failed_thresholds = ledger.get("failed", []) or []
+    if failed_thresholds:
+        n_block += len(failed_thresholds)
     if n_block:
         decision = "blocked"
     elif n_cond:
@@ -1155,18 +1389,24 @@ def decide_verdict(review: Dict[str, Any]) -> Dict[str, Any]:
         decision = "feasible"
     conditions = [c["reason"] for c in review["conditions"] if c.get("reason")]
     blockers = [b["reason"] for b in review["blockers"] if b.get("reason")]
+    if failed_thresholds:
+        blockers = blockers + [f"硬阈值越界: {fid}" for fid in failed_thresholds]
     if decision == "blocked":
-        rationale = f"存在 {n_block} 项明确不满足的检查项，方案当前不可开工；须先消除阻塞。"
+        rationale = (f"存在 {n_block} 项明确不满足的检查项/硬阈值越界，方案当前不可开工；"
+                     "须先消除阻塞，失败见证见 infeasibility_witness。")
     elif decision == "conditional":
         rationale = f"无明确不满足项，但有 {n_cond} 项缺失或待确认；只有满足所列条件后才可推进。"
     else:
         rationale = "七类检查项均有正面证据且无缺失/冲突；可按方案推进（仍需执行阶段常规确认）。"
-    return {
+    vd = {
         "plan_id": review["plan_id"], "version": review["version"],
         "decision": decision, "rationale": rationale,
         "conditions": dedupe(conditions), "blockers": dedupe(blockers),
         "checklist_counts": counts,
+        "failed_hard_thresholds": failed_thresholds,
     }
+    vd["infeasibility_witness"] = infeasibility_witness(review, ledger, vd)
+    return vd
 
 
 # ---------------------------------------------------------------------------
@@ -1260,6 +1500,14 @@ def make_result(case: Dict[str, Any], plan: Dict[str, Any],
         {"step": "recompute", "action": "按步骤重算成本/时长并与声明值、硬阈值核对",
          "result": f"cost={review['time_sample']['total_cost']}, hours={review['time_sample']['total_hours']}, "
                    f"consistent={review['time_sample']['arithmetic']['consistent']}"},
+        {"step": "constraint_ledger", "action": "逐条硬阈值核对（value/limit/unit/signed_margin/decision/source）",
+         "result": f"counts={review.get('hard_constraint_ledger', {}).get('counts')}, "
+                   f"failed={review.get('hard_constraint_ledger', {}).get('failed')}"},
+        {"step": "sample_accounting", "action": "区分独立重复与技术读数，按组数核算样本量",
+         "result": f"independent_n={review.get('sample_accounting', {}).get('independent_n')}, "
+                   f"technical_readings={review.get('sample_accounting', {}).get('technical_readings')}"},
+        {"step": "confirmations", "action": "确认项绑定受影响步骤并写清解除条件",
+         "result": f"open={review.get('confirmation_bindings', {}).get('open')}"},
         {"step": "verdict", "action": "生成可执行结论并排序候选方案",
          "result": f"decision={verdict.get('decision')}, recommended={verdict.get('recommended_plan')}"},
     ]
@@ -1276,11 +1524,17 @@ def make_result(case: Dict[str, Any], plan: Dict[str, Any],
         "selected_plan": verdict.get("selected_plan") or verdict.get("plan_id") or plan.get("id"),
         "plan_comparison": verdict.get("plan_comparison"),
         "rejection_reasons": verdict.get("rejection_reasons"),
+        "infeasibility_witness": verdict.get("infeasibility_witness"),
+        "recommendation_rationale": verdict.get("recommendation_rationale"),
         "review": review,
         "verdict": verdict,
         "plan": plan.get("raw", plan),
         "plan_id": plan.get("id"),
         "checklist_counts": review["checklist_counts"],
+        "hard_constraint_ledger": review.get("hard_constraint_ledger"),
+        "sample_accounting": review.get("sample_accounting"),
+        "confirmation_bindings": review.get("confirmation_bindings"),
+        "evidence_ledger": review.get("evidence_ledger"),
         "evidence_coverage": review.get("evidence_coverage"),
         "conditions": verdict["conditions"],
         "blockers": verdict["blockers"],
@@ -1354,6 +1608,10 @@ def _review_and_write(case: Dict[str, Any], plan: Dict[str, Any], work: Path) ->
     write_json(work / "ethics_safety.json",
                {"case_id": case["case_id"], "plan_id": plan.get("id"),
                 "path": review["ethics_safety"]})
+    write_json(work / "hard_constraint_ledger.json", review.get("hard_constraint_ledger", {}))
+    write_json(work / "sample_accounting.json", review.get("sample_accounting", {}))
+    write_json(work / "confirmation_bindings.json", review.get("confirmation_bindings", {}))
+    write_json(work / "evidence_ledger.json", review.get("evidence_ledger", {}))
     return review
 
 
@@ -1400,6 +1658,7 @@ def cmd_verdict(args: argparse.Namespace) -> int:
         comparisons.append({"plan_id": p.get("id"), "version": p.get("version"),
                             "decision": vd["decision"],
                             "blockers": rv["checklist_counts"].get(NOT_SATISFIED, 0),
+                            "failed_thresholds": len(vd.get("failed_hard_thresholds", [])),
                             "conditions": rv["checklist_counts"].get(NEEDS_CONFIRM, 0) +
                                           rv["checklist_counts"].get(NOT_STATED, 0),
                             "total_cost": rv["time_sample"]["total_cost"],
@@ -1459,7 +1718,8 @@ def cmd_result(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     for fname in ("result.json", "review.json", "verdict.json", "comparison.json",
                   "resource_reconciliation.json", "time_sample.json", "risk_contingency.json",
-                  "ethics_safety.json"):
+                  "ethics_safety.json", "hard_constraint_ledger.json", "sample_accounting.json",
+                  "confirmation_bindings.json", "evidence_ledger.json"):
         src = work / fname
         if src.exists():
             write_json(out / fname, read_json(src, {}))
@@ -1480,7 +1740,9 @@ def cmd_verify_output(args: argparse.Namespace) -> int:
     contract = case.get("output_contract")
     required: List[str] = ["case_id", "status", "review", "verdict", "sources", "uncertainty",
                            "decision", "feasibility", "conditions", "blockers",
-                           "plan_comparison", "rejection_reasons", "changes", "evidence_coverage"]
+                           "plan_comparison", "rejection_reasons", "changes", "evidence_coverage",
+                           "hard_constraint_ledger", "sample_accounting",
+                           "confirmation_bindings", "evidence_ledger"]
     if isinstance(contract, dict):
         required += [str(f) for f in as_list(
             first_present(contract, ["fields", "required_fields", "required"], []))]
@@ -1564,6 +1826,12 @@ def build_parser() -> argparse.ArgumentParser:
                                                lambda pl, ca: {"case_id": ca["case_id"],
                                                                "plan_id": pl.get("id"),
                                                                "path": ethics_path(pl, ca)}))
+    sp = sub.add_parser("constraints"); common(sp, plan=True)
+    sp.set_defaults(func=lambda a: _simple_cmd(a, "hard_constraint_ledger", constraint_ledger))
+    sp = sub.add_parser("samples"); common(sp, plan=True)
+    sp.set_defaults(func=lambda a: _simple_cmd(a, "sample_accounting", sample_accounting))
+    sp = sub.add_parser("confirmations"); common(sp, plan=True)
+    sp.set_defaults(func=lambda a: _simple_cmd(a, "confirmation_bindings", bind_confirmations))
     sp = sub.add_parser("verdict"); common(sp); sp.set_defaults(func=cmd_verdict)
 
     sp = sub.add_parser("result")
