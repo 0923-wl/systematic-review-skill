@@ -8,13 +8,14 @@
 
 ## 核心能力
 
-- **七类逐项审查**：假设与变量、对照组、设备材料、时间成本、参数范围、风险与异常、伦理与安全——18 个原子检查项，每项带判定词、判据来源、原文定位、影响与行动。
+- **七类 + 判读标准逐项审查**：假设与变量、对照组、设备材料、时间成本、参数范围、风险与异常、伦理与安全、判读标准——18 个原子检查项，每项带判定词、判据来源、原文定位、影响与行动。
+- **逐字证据落地（v2）**：每项自动从方案原文提取 `evidence_quote` + `evidence_locator`，`verifiable=true`；`evidence_coverage` 报告覆盖率，换人复跑可逐条核对。
 - **"未写≠满足"**：五值判定词表把"缺失(not_stated)"与"满足(satisfied)"严格分开。
 - **四态资源核验**：已具备 / 可外协 / 需采购 / 不具备；"需采购"是货期条件、"不具备"是硬阻塞，绝不混同。
 - **可解释时间样本估算**：设备占用/人工/等待/检测周转分解，逐步求和与硬阈值核对。
 - **风险与伦理路径**：失败模式→判据→处置→降级→替代→转人工；伦理审批级别/材料/时长，未确认不冒充已批准。
-- **可执行结论**：feasible / conditional / blocked，条件与阻塞逐条写清；多候选按固定规则排序。
-- **输出契约**：result.json 保留原 output_contract 全部字段，verify-output 自检。
+- **可执行结论**：feasible / conditional / blocked，顶层直接给 decision/feasibility/recommended_plan/rejection_reasons；条件与阻塞逐条写清，多候选按固定规则排序并说明推荐与淘汰理由。
+- **输出契约**：result.json 保留原 output_contract 全部字段，verify-output 强制顶层结论一致 + 证据可复核。
 
 ## 目录
 
@@ -25,7 +26,7 @@ references/                     检查项、四态、时间风险伦理、输出
 examples/case.example.json      输入示例（3 个版本化候选方案）
 examples/task.example.md        任务示例（接口演示，非官方案例）
 examples/review.example.json    输出示意（示例，非官方答案）
-tests/test_feasibility_review.py 13 项回归测试
+tests/test_feasibility_review.py 19 项回归测试
 ```
 
 ## 快速开始

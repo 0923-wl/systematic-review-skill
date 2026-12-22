@@ -12,9 +12,9 @@ preflight → all(=review+verdict+result+verify) → 用真实材料补证据 �
 
 1. **preflight**：读 case/task，列材料、契约、候选数、检查类别；记缺失。
 2. **all**：确定性骨架跑完，先落一份合法 result.json。
-3. **补证据**：Agent 实际打开 PDF/手册/采购记录/审批表，按页/章节定位，更新 evidence.json 与检查项 evidence_quote/criterion_source；核对四态、时间分解、风险路径、伦理路径。
-4. **复核**：读 verdict.json 的 plan_comparison，确认选中方案；重跑 result + verify-output。
-5. **交付**：确认 output-check.json ok=true。
+3. **补证据**：脚本已在 `review` 阶段自动为每项绑定逐字 `evidence_quote`（从 case/plan 原文提取）与 `evidence_locator`；Agent 再实际打开 PDF/手册/采购记录/审批表，按页/章节补充更细的证据，核对四态、时间分解、风险路径、伦理路径。缺失字段保持 quote 为空、`verifiable=false`，不得补写不存在的内容。
+4. **复核**：读 verdict.json 的 `plan_comparison` 与 `recommended_plan/rejection_reasons`，确认选中方案；重跑 result + verify-output。
+5. **交付**：确认 output-check.json ok=true，且 `evidence_coverage` 显示足够比例的检查项可复核。
 
 ## 审查对象选择
 
@@ -23,8 +23,9 @@ preflight → all(=review+verdict+result+verify) → 用真实材料补证据 �
 ## 版本与可追溯
 
 - 脚本 `VERSION` 写入每个产物；
-- 每条检查项带 `locator` 与 `criterion_source`；
-- `result.routing` 汇总决策、确认项、冲突、不确定性；
+- 每条检查项带 `locator`、`criterion_source`、`evidence_quote`、`evidence_locator`、`verifiable`；
+- `result.changes` 逐条记录确定性核对动作，`result.evidence_coverage` 报告证据覆盖率；
+- 顶层 `decision/feasibility/recommended_plan/rejection_reasons` 与 `verdict` 一致，`result.routing` 汇总决策、确认项、冲突、不确定性；
 - 同一 `case.json` + 同一 `plan` 必得同一 `review`（确定性）。
 
 ## 预算

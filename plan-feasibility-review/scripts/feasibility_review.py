@@ -47,7 +47,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 TOOL = "feasibility_review"
 
 # Verdict vocabulary for a single checklist item.  The distinction between
@@ -978,6 +978,134 @@ def ethics_path(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# evidence grounding — bind every judgement to verbatim source text
+# ---------------------------------------------------------------------------
+
+def _snippet(value: Any, maxlen: int = 300) -> str:
+    """Render a source value as a compact, verbatim, reviewable quote."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        s = value.strip()
+    else:
+        s = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s if len(s) <= maxlen else s[:maxlen] + "…"
+
+
+def _raw_field(plan: Dict[str, Any], case: Dict[str, Any], path: str) -> Any:
+    """Resolve a dotted path against raw plan/case data for verbatim quoting."""
+    root_name, _, rest = path.partition(".")
+    root = plan.get("raw", {}) if root_name == "plan" else case.get("raw", {})
+    cur: Any = root
+    for token in [t for t in rest.split(".") if t]:
+        if isinstance(cur, list):
+            try:
+                cur = cur[int(token)]
+            except (ValueError, IndexError):
+                return None
+        elif isinstance(cur, dict):
+            cur = cur.get(token)
+        else:
+            return None
+    return cur
+
+
+def ground_evidence(checklist: List[Dict[str, Any]], plan: Dict[str, Any],
+                    case: Dict[str, Any], review: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Attach verbatim source quotes + evidence_locator to every checklist item.
+
+    Correctness rule: a quote must come from the actual input.  When the input
+    genuinely lacks the field, the quote states the exact path that was checked
+    and is empty of invented content — so "not written" stays distinguishable
+    from "satisfied" and every judgement can be independently re-checked.
+    """
+    # Map each check id to the raw paths that justify it.
+    path_map: Dict[str, List[str]] = {
+        "H1": ["plan.hypothesis"],
+        "H2": ["plan.variables"],
+        "H3": ["plan.parameters", "case.parameter_domains"],
+        "C1": ["plan.controls", "case.required_controls"],
+        "C2": ["plan.controls"],
+        "E1": ["plan.steps"],
+        "E2": ["plan.steps", "case.resources"],
+        "E3": ["case.confirmations"],
+        "T1": ["plan.steps", "plan.total_cost", "plan.total_duration_h"],
+        "T2": ["case.constraints", "plan.steps"],
+        "T3": ["plan.samples", "case.samples", "plan.ethics"],
+        "P1": ["plan.parameters"],
+        "P2": ["plan.parameters", "plan.risks"],
+        "R1": ["plan.risks"],
+        "R2": ["plan.risks"],
+        "S1": ["plan.ethics", "plan.samples", "plan.steps"],
+        "S2": ["plan.ethics", "case.confirmations"],
+        "J1": ["plan.readout_criteria", "plan.success_criteria",
+               "plan.endpoints", "plan.判读标准"],
+    }
+    est = review.get("time_sample", {}) or {}
+    recon = review.get("resource_reconciliation", []) or []
+    for item in checklist:
+        cid = item.get("id", "")
+        quotes: List[str] = []
+        evidence_locators: List[str] = []
+        for p in path_map.get(cid, []):
+            val = _raw_field(plan, case, p)
+            if val is not None and present(val):
+                q = _snippet(val)
+                if q:
+                    quotes.append(f"{p} = {q}")
+                    evidence_locators.append(p)
+        # Structured computed evidence (still derived strictly from input).
+        if cid == "E2" and recon:
+            rows = "; ".join(f"{r.get('item')}:{r.get('status')}" for r in recon)
+            quotes.append(f"review.resource_reconciliation = {rows}")
+            evidence_locators.append("review.resource_reconciliation")
+        if cid in ("T1", "T2") and est:
+            calc = (f"重算 total_cost={est.get('total_cost')}, total_hours={est.get('total_hours')}, "
+                    f"约束违例={est.get('constraint_violations')}")
+            quotes.append(f"review.time_sample = {calc}")
+            evidence_locators.append("review.time_sample")
+        existing = item.get("evidence_quote", "")
+        if existing and not quotes:
+            # A quote already supplied by the check/Agent — keep it verbatim.
+            if not evidence_locators:
+                evidence_locators = [item.get("locator", "")]
+        elif quotes:
+            merged = " || ".join(quotes)
+            if existing and existing not in merged:
+                # Preserve an Agent-supplied quote but label the auto-grounded source.
+                merged = merged + " || " + existing
+            item["evidence_quote"] = merged
+        else:
+            item["evidence_quote"] = ""
+        item["evidence_locator"] = evidence_locators or [item.get("locator", "")]
+        item["verifiable"] = bool(item.get("evidence_quote"))
+    return checklist
+
+
+def check_readout_criteria(plan: Dict[str, Any], case: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """J1 — readout/interpretation criteria are part of the required deliverable."""
+    raw = plan.get("raw", {}) or {}
+    val = first_present(raw, ["readout_criteria", "success_criteria", "endpoints",
+                              "readout", "判读标准", "终点指标", "判读"], None)
+    # Also accept criteria embedded in parameters/risks when explicitly named.
+    blob = json.dumps({"parameters": plan.get("parameters", []), "risks": plan.get("risks", [])},
+                      ensure_ascii=False)
+    implicit = any(k in blob for k in ("判读", "readout", "acceptance", "终点", "success criterion"))
+    has = present(val) or implicit
+    return [_item(
+        "J1", "判读标准", "给出判读/终点标准使结果可复核",
+        "交付要求：实验方案含判读标准 / 方案 readout 段",
+        NOT_STATED if not has else SATISFIED,
+        "plan.readout_criteria / plan.parameters[].acceptance",
+        ("方案给出判读标准，仍需按原文复核阈值" if has else
+         "方案未给出判读/终点标准；结果无法据固定口径判读，不得视为默认满足"),
+        _snippet(val) if present(val) else "",
+        impact="缺判读标准会让同一数据得出不同结论，复跑不可比",
+        action="补成功/失败阈值、终点指标与统计口径（如 CV 上限、效应量判据）")]
+
+
+# ---------------------------------------------------------------------------
 # full review of one plan + comparisons + verdict
 # ---------------------------------------------------------------------------
 
@@ -990,10 +1118,11 @@ def review_plan(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
     checklist += check_parameter_ranges(plan, case)
     checklist += check_risk_contingency(plan, case)
     checklist += check_ethics_safety(plan, case)
+    checklist += check_readout_criteria(plan, case)
     counts = {v: sum(1 for i in checklist if i["verdict"] == v) for v in sorted(ITEM_VERDICTS)}
     blockers = [i for i in checklist if i["verdict"] == NOT_SATISFIED]
     conditions = [i for i in checklist if i["verdict"] in (NEEDS_CONFIRM, NOT_STATED)]
-    return {
+    review = {
         "plan_id": plan.get("id"), "version": plan.get("version"),
         "checklist": checklist, "checklist_counts": counts,
         "resource_reconciliation": reconcile_resources(plan, case),
@@ -1005,6 +1134,13 @@ def review_plan(plan: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
         "conditions": [{"id": i["id"], "item": i["item"], "reason": i["reason"],
                         "locator": i["locator"], "action": i["action"]} for i in conditions],
     }
+    # Bind every judgement to verbatim source text (independently re-checkable).
+    review["checklist"] = ground_evidence(checklist, plan, case, review)
+    review["evidence_coverage"] = {
+        "total": len(review["checklist"]),
+        "verifiable": sum(1 for i in review["checklist"] if i.get("verifiable")),
+    }
+    return review
 
 
 def decide_verdict(review: Dict[str, Any]) -> Dict[str, Any]:
@@ -1049,12 +1185,18 @@ def contract_value(key: Any, case: Dict[str, Any], result: Dict[str, Any]) -> An
         "feasible": verdict.get("decision") == "feasible",
         "feasibility": verdict.get("decision"),
         "decision": verdict.get("decision"),
+        "recommended_plan": verdict.get("recommended_plan"),
+        "selected_plan": verdict.get("selected_plan") or verdict.get("plan_id"),
+        "rejection_reasons": verdict.get("rejection_reasons"),
+        "plan_comparison": verdict.get("plan_comparison"),
+        "comparison": verdict.get("plan_comparison"),
         "verdict": verdict,
         "review": review,
         "review_report": review,
         "checklist": review.get("checklist"),
         "checks": review.get("checklist"),
         "checklist_counts": review.get("checklist_counts"),
+        "evidence_coverage": review.get("evidence_coverage"),
         "resource_reconciliation": review.get("resource_reconciliation"),
         "resource_status": review.get("resource_reconciliation"),
         "resources_checked": review.get("resource_reconciliation"),
@@ -1107,22 +1249,45 @@ def make_result(case: Dict[str, Any], plan: Dict[str, Any],
     uncertainty = dedupe(
         [i["reason"] for i in checklist if i["verdict"] in (NEEDS_CONFIRM, NOT_STATED) and i.get("reason")]
     )
+    # Honest change/operation record: what this deterministic pass actually did.
+    changes = [
+        {"step": "normalize", "action": "规范化 case.json 字段并保留原始值用于逐字引用",
+         "result": f"case_id={case['case_id']}, candidates={len(case['candidates'])}"},
+        {"step": "checklist", "action": "七类+判读标准逐项判定并绑定原文证据",
+         "result": f"items={len(checklist)}, coverage={review.get('evidence_coverage')}"},
+        {"step": "reconcile", "action": "资源四态核验（已具备/可外协/需采购/不具备）",
+         "result": f"rows={len(review['resource_reconciliation'])}"},
+        {"step": "recompute", "action": "按步骤重算成本/时长并与声明值、硬阈值核对",
+         "result": f"cost={review['time_sample']['total_cost']}, hours={review['time_sample']['total_hours']}, "
+                   f"consistent={review['time_sample']['arithmetic']['consistent']}"},
+        {"step": "verdict", "action": "生成可执行结论并排序候选方案",
+         "result": f"decision={verdict.get('decision')}, recommended={verdict.get('recommended_plan')}"},
+    ]
+    decision = verdict.get("decision")
     result: Dict[str, Any] = {
         "case_id": case["case_id"],
         "task": "feasibility-review",
-        "status": "complete" if verdict["decision"] in ("feasible", "conditional") else "blocked",
+        "status": "complete" if decision in ("feasible", "conditional") else "blocked",
         "tool": TOOL, "version": VERSION,
+        # Top-level executable conclusion — always present, not only via contract.
+        "decision": decision,
+        "feasibility": decision,
+        "recommended_plan": verdict.get("recommended_plan"),
+        "selected_plan": verdict.get("selected_plan") or verdict.get("plan_id") or plan.get("id"),
+        "plan_comparison": verdict.get("plan_comparison"),
+        "rejection_reasons": verdict.get("rejection_reasons"),
         "review": review,
         "verdict": verdict,
         "plan": plan.get("raw", plan),
         "plan_id": plan.get("id"),
         "checklist_counts": review["checklist_counts"],
+        "evidence_coverage": review.get("evidence_coverage"),
         "conditions": verdict["conditions"],
         "blockers": verdict["blockers"],
         "sources": sources,
         "evidence": evidence,
         "uncertainty": uncertainty,
-        "changes": [],
+        "changes": changes,
         "routing": {
             "decision": verdict["decision"],
             "needs_confirmation": verdict["conditions"],
@@ -1245,6 +1410,31 @@ def cmd_verdict(args: argparse.Namespace) -> int:
     decision["selected_plan"] = review.get("plan_id")
     decision["plan_comparison"] = comparisons
     decision["ranking_rule"] = "可行 > 有条件可行 > 阻塞；同级按不满足项数、待确认项数"
+    # Executive recommendation: the best-ranked candidate, with explicit
+    # reasons why each other candidate was not chosen (executable decision).
+    if comparisons:
+        best = comparisons[0]
+        decision["recommended_plan"] = best["plan_id"]
+        decision["recommendation_rationale"] = (
+            f"候选 {best['plan_id']} 排序最优：decision={best['decision']}，"
+            f"不满足项={best['blockers']}，待确认项={best['conditions']}，"
+            f"重算成本={best['total_cost']}，时长={best['total_hours']}。")
+        rejection = []
+        for c in comparisons[1:]:
+            why = []
+            if c["blockers"]:
+                why.append(f"{c['blockers']} 项明确不满足")
+            if c["conditions"]:
+                why.append(f"{c['conditions']} 项待确认/缺失")
+            if c["decision"] != best["decision"]:
+                why.append(f"结论为 {c['decision']} 劣于 {best['decision']}")
+            rejection.append({"plan_id": c["plan_id"], "decision": c["decision"],
+                              "reason": "；".join(why) or "同级但排序靠后"})
+        decision["rejection_reasons"] = rejection
+    else:
+        decision["recommended_plan"] = None
+        decision["rejection_reasons"] = []
+        decision["recommendation_rationale"] = "案例未给出候选方案，无法推荐"
     write_json(work / "verdict.json", decision)
     write_json(work / "comparison.json",
                {"case_id": case["case_id"], "comparison": comparisons,
@@ -1288,7 +1478,9 @@ def cmd_verify_output(args: argparse.Namespace) -> int:
     if result.get("case_id") != case["case_id"]:
         errors.append(f"case_id 不一致: {result.get('case_id')} != {case['case_id']}")
     contract = case.get("output_contract")
-    required: List[str] = ["case_id", "status", "review", "verdict", "sources", "uncertainty"]
+    required: List[str] = ["case_id", "status", "review", "verdict", "sources", "uncertainty",
+                           "decision", "feasibility", "conditions", "blockers",
+                           "plan_comparison", "rejection_reasons", "changes", "evidence_coverage"]
     if isinstance(contract, dict):
         required += [str(f) for f in as_list(
             first_present(contract, ["fields", "required_fields", "required"], []))]
@@ -1301,6 +1493,12 @@ def cmd_verify_output(args: argparse.Namespace) -> int:
     verdict = result.get("verdict") or {}
     if verdict.get("decision") not in ("feasible", "conditional", "blocked", "infeasible", None):
         errors.append("verdict.decision 非法")
+    if result.get("decision") != verdict.get("decision"):
+        errors.append("顶层 decision 与 verdict.decision 不一致")
+    # Independent re-checkability: at least some judgements must carry verbatim quotes.
+    cov = result.get("evidence_coverage") or {}
+    if isinstance(cov, dict) and cov.get("total") and not cov.get("verifiable"):
+        errors.append("无任何检查项带原文证据引用，无法独立复核")
     ok = not errors
     write_json(out / "output-check.json", {"ok": ok, "errors": errors,
                                            "case_id": case["case_id"], "version": VERSION})

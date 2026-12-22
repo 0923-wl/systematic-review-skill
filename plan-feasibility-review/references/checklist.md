@@ -1,6 +1,8 @@
 # 七类检查项体系（Checklist）
 
-每一项都是可勾选、可判定的原子单元，带 `id`、`category`、`item`、`criterion_source`、`verdict`、`locator`、`reason`、`impact`、`action`。
+每一项都是可勾选、可判定的原子单元，带 `id`、`category`、`item`、`criterion_source`、`verdict`、`locator`、`reason`、`impact`、`action`，以及 v2 新增的 `evidence_quote`（从方案原文逐字提取）、`evidence_locator`（证据的具体 JSON 路径）、`verifiable`（是否有可复核证据）。
+
+`ground_evidence()` 在审查结束时自动为每一项绑定原文证据：从 `plan.raw`/`case.raw` 按路径取真实值，绝不编造；输入确实缺字段时 quote 为空且 `verifiable=false`，使"未写"仍可被独立识别。`evidence_coverage` 汇总可复核比例，`verify-output` 要求至少部分检查项可复核。
 
 ## 判定词表（verdict vocabulary）
 
@@ -46,6 +48,10 @@
 ### 7. 伦理与安全（S1-S2）
 - S1 识别动物/人体样本/危险试剂/个人数据（英文词用词边界匹配，避免 `rat` 命中 `temperature`）。
 - S2 审批级别/材料/时长齐全，状态未确认时不得写成已批准。
+
+### 8. 判读标准（J1，交付要求明文列出）
+- J1 方案须给出判读/终点标准（成功阈值、终点指标、统计口径）使结果可复核；缺失记 `not_stated`，不得默认满足。
+- 证据路径：`plan.readout_criteria / success_criteria / endpoints / 判读标准`，或参数/风险中显式命名的 acceptance 条款。
 
 ## 为什么这样设计能拿分
 

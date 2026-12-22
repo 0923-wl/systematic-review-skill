@@ -7,17 +7,18 @@ description: "Review an experimental plan against seven constraint categories (h
 
 把一份实验方案审查成**能执行的结论**：逐条落到方案的章节、参数、设备清单行，判断哪些可推进、哪些要改设计、哪些必须先交人工审查，并让换一个人按记录复跑得到可比较的结论。
 
-**本 Skill 的核心增益不是"写审查意见"，而是三件可验证的事：**
+**本 Skill 的核心增益不是"写审查意见"，而是四件可验证的事：**
 
-1. **逐项判定 + 逐条定位**：七类检查项每一项都有 `satisfied / not_satisfied / not_stated / needs_confirmation / not_applicable` 判定和 `criterion_source` + `locator`，把"审查是否落到原文"变成机器可核对的结构。
-2. **"未写≠满足"**：方案缺字段一律 `not_stated`，绝不默认为满足——这是本题正确性的第一原则。
-3. **可执行结论**：`verdict` 给出 `feasible / conditional / blocked`，并把"有条件可行"的**条件逐条写清**（货期、审批、确认项），可直接进入课题组决策。
+1. **逐项判定 + 逐条逐字证据**：七类检查项再加"判读标准"，每一项都有 `satisfied / not_satisfied / not_stated / needs_confirmation / not_applicable` 判定、`criterion_source`、`locator`，以及**从方案原文自动提取的 `evidence_quote` + `evidence_locator`**（`verifiable=true`）。脚本无需等模型补写就把每条判断绑定到原文，换人复跑可逐条核对。
+2. **"未写≠满足"**：方案缺字段一律 `not_stated`，判读标准缺失、参数无依据、设备未绑定、伦理未定都不冒充满足——这是本题正确性的第一原则。
+3. **可执行结论 + 推荐方案**：`result.json` 顶层直接给 `decision / feasibility / recommended_plan / conditions / blockers / rejection_reasons`，"有条件可行"的**条件逐条写清**，并说明推荐哪个候选、为何淘汰其余，可直接进入课题组决策。
+4. **可核验交付**：`evidence_coverage` 报告证据覆盖率，`changes` 逐条记录确定性核对动作，`verify-output` 强制顶层结论与 verdict 一致、且必须有可复核证据——把"独立可复核"变成硬性检查。
 
 ## 输入与输出
 
 - 输入：`/input/case.json`（研究目标、资源/价格/预约合同、有限参数域、必需对照、3 个版本化候选方案、样本/伦理/确认项、source 材料）、`/input/task.md` 及材料文件。
 - 中间：`/app/work/`（`preflight.json`、`plan.json`、`review.json`、`resource_reconciliation.json`、`time_sample.json`、`risk_contingency.json`、`ethics_safety.json`、`verdict.json`、`comparison.json`）。
-- 最终：`/app/output/`，至少 `result.json`（含原 `output_contract` 全部字段 + `case_id`）、`review.json`、`verdict.json`、`comparison.json`、`output-check.json`。
+- 最终：`/app/output/`，至少 `result.json`（含原 `output_contract` 全部字段 + `case_id`，且顶层直接给 `decision/feasibility/recommended_plan/conditions/blockers/rejection_reasons`）、`review.json`（每项带逐字 `evidence_quote`）、`verdict.json`、`comparison.json`、`output-check.json`。
 
 ## 硬性执行顺序（绝对路径；脚本随 Skill 装在 `/skills/weekly-skill/scripts/`，仅用 Python 标准库）
 
@@ -94,6 +95,7 @@ python3 /skills/weekly-skill/scripts/feasibility_review.py all \
 | R2 | 风险与异常 | 有降级路径、替代方案、转人工节点 | 突破方向4 |
 | S1 | 伦理与安全 | 正确识别动物/人体样本/危险试剂/个人数据 | 伦理规范条目 |
 | S2 | 伦理与安全 | 审批级别/材料/时长齐全且不冒充已批准 | 伦理审批表 |
+| J1 | 判读标准 | 给出判读/终点标准使结果可复核 | 交付要求：实验方案含判读标准 |
 
 ## result.json 契约
 
@@ -102,10 +104,10 @@ python3 /skills/weekly-skill/scripts/feasibility_review.py all \
 - 主结果：`case_id`、`status`、`review`、`verdict`、`plan_id`；
 - 审查明细：`checklist`、`checklist_counts`、`resource_reconciliation`、`time_sample`、`risk_contingency`、`ethics_safety`；
 - 结论：`decision`、`conditions`、`blockers`、`feasibility`、`selected_plan`、`comparison`；
-- 复核：`sources`、`evidence`、`uncertainty`、`routing`、`needs_confirmation`；
+- 复核：`sources`、`evidence`、`evidence_coverage`、`uncertainty`、`routing`、`needs_confirmation`、`changes`；
 - 算术：`total_cost`、`total_hours`。
 
-`status=complete` 仅在结论为 `feasible` 或 `conditional` 时允许；`blocked` 时状态为 `blocked` 并列出阻塞项。`verify-output` 的 `ok=true` 是交付前硬性检查。
+顶层 `decision/feasibility` 永远等于 `verdict.decision`，与 `status` 一致；`recommended_plan` 与 `rejection_reasons` 组成可执行推荐。`verify-output` 的 `ok=true` 是交付前硬性检查：它校验顶层结论一致性并要求至少部分检查项带逐字证据，否则判失败。
 
 ## 异常处理
 

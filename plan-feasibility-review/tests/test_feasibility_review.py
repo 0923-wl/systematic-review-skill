@@ -188,6 +188,56 @@ class FeasibilityReviewTests(unittest.TestCase):
                       "risk_contingency.json", "ethics_safety.json", "output-check.json"):
             self.assertTrue((out / fname).exists(), f"missing deliverable: {fname}")
 
+    # ---- v2 improvements: evidence grounding, executable conclusion, completeness ----
+    def test_evidence_grounded_to_verbatim_source(self):
+        plan = F.all_plans(self.case)[0]
+        review = F.review_plan(plan, self.case)
+        items = review["checklist"]
+        # Most judgements must carry a verbatim quote from the actual input.
+        self.assertGreater(sum(1 for i in items if i.get("evidence_quote")), len(items) // 2)
+        h1 = next(i for i in items if i["id"] == "H1")
+        self.assertIn("plan.hypothesis", h1["evidence_quote"])
+        self.assertTrue(h1.get("verifiable"))
+        self.assertTrue(h1.get("evidence_locator"))
+
+    def test_evidence_coverage_reported(self):
+        review = F.review_plan(F.all_plans(self.case)[0], self.case)
+        cov = review["evidence_coverage"]
+        self.assertEqual(cov["total"], len(review["checklist"]))
+        self.assertGreater(cov["verifiable"], 0)
+
+    def test_readout_criteria_check_present(self):
+        plan = F.all_plans(self.case)[1]  # no readout criteria
+        review = F.review_plan(plan, self.case)
+        j1 = next(i for i in review["checklist"] if i["id"] == "J1")
+        self.assertEqual(j1["verdict"], F.NOT_STATED, "missing readout must not be satisfied")
+
+    def test_top_level_decision_and_recommendation(self):
+        out = self.run_all()
+        result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+        self.assertIn("decision", result)
+        self.assertEqual(result["decision"], result["verdict"]["decision"])
+        self.assertEqual(result["feasibility"], result["verdict"]["decision"])
+        self.assertTrue(result["recommended_plan"])
+        self.assertTrue(result["plan_comparison"])
+        self.assertTrue(len(result["rejection_reasons"]) >= 1)
+
+    def test_change_records_are_honest(self):
+        out = self.run_all()
+        result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+        changes = result["changes"]
+        self.assertTrue(changes)
+        self.assertTrue(all({"step", "action", "result"} <= set(c) for c in changes))
+
+    def test_verify_rejects_missing_grounding(self):
+        out = self.run_all()
+        result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+        result["decision"] = "WRONG"
+        (out / "result.json").write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        F.cmd_verify_output(type("A", (), {"output": str(out), "case": str(self.case_path)})())
+        check = json.loads((out / "output-check.json").read_text(encoding="utf-8"))
+        self.assertFalse(check["ok"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

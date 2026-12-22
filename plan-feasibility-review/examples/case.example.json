@@ -59,6 +59,7 @@
         {"type": "blank", "purpose": "排除未退火基线的漂移"},
         {"type": "positive", "purpose": "用已知高导样品验证测试链路"}
       ],
+      "readout_criteria": {"success": "电导率较空白组提升 >= 20% 且批内 CV <= 15%", "endpoint": "120 C 为最优温度", "statistics": "单因素 ANOVA, n>=12"},
       "steps": [
         {"name": "涂膜", "equipment_id": "spin_coater", "duration_h": 2, "cost": 200, "parameters": {"spin_speed": 3000}},
         {"name": "退火", "equipment_id": "tube_furnace", "duration_h": 4, "cost": 400, "parameters": {"temperature": 120}},
