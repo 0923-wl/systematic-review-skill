@@ -1,0 +1,138 @@
+{
+  "case_id": "example-feasibility-001",
+  "goal": "Effect of annealing temperature on the conductivity of perovskite films",
+  "task": "审查三份候选实验方案的可行性，逐项核对七类约束，给出可执行结论与待确认条件。",
+  "constraints": {
+    "max_cost": 5000,
+    "max_time_h": 80,
+    "min_samples": 12
+  },
+  "resources": {
+    "spin_coater": {
+      "step": "涂膜", "status": "已具备", "model": "WS-650Mz",
+      "duration_h": 2, "cost": 200, "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "tube_furnace": {
+      "step": "退火", "status": "需采购", "model": "OTF-1200X", "precision": "±1 C",
+      "duration_h": 4, "cost": 400, "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "sem": {
+      "step": "形貌表征", "status": "可外协", "model": "SU-70",
+      "duration_h": 3, "cost": 600, "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "xrd": {
+      "step": "结构表征", "status": "已具备", "model": "D8 Advance",
+      "duration_h": 3, "cost": 500, "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    },
+    "probe_station": {
+      "step": "电学测试", "status": "已具备", "model": "Keithley 4200",
+      "duration_h": 2, "cost": 300, "booking": {"start_h": 0, "end_h": 80, "capacity": 1}
+    }
+  },
+  "parameter_domains": {
+    "temperature": {"unit": "C", "min": 80, "max": 150, "source": "设备手册", "allowed": [80, 100, 120, 150]},
+    "spin_speed": {"unit": "rpm", "min": 1000, "max": 6000, "source": "预实验"},
+    "n": {"unit": "samples", "min": 3, "max": 20, "source": "统计功效计算"}
+  },
+  "required_controls": ["blank", "positive"],
+  "samples": {
+    "source": "自建批次（实验室制备）", "count": 15,
+    "storage": "干燥避光，室温", "ethics_approval": "not_applicable"
+  },
+  "ethics": {"status": "not_applicable", "note": "不涉及动物/人体样本/危险试剂/个人数据"},
+  "confirmations": {
+    "safety": {"status": "needs_confirmation"},
+    "ethics": {"status": "not_applicable"},
+    "equipment_availability": {"status": "needs_confirmation"},
+    "expert_review": {"status": "needs_confirmation"}
+  },
+  "candidate_plans": [
+    {
+      "id": "v1-simple",
+      "version": "v1",
+      "hypothesis": "Increasing annealing temperature within 80-150 C increases film conductivity via improved crystallinity.",
+      "variables": [
+        {"name": "temperature", "kind": "independent", "operational_definition": "管式炉设定退火温度", "measurement": "炉温热电偶读数", "unit": "C", "range": "80-150"},
+        {"name": "conductivity", "kind": "dependent", "operational_definition": "四探针测得的电导率", "measurement": "Keithley 4200", "unit": "S/cm"}
+      ],
+      "controls": [
+        {"type": "blank", "purpose": "排除未退火基线的漂移"},
+        {"type": "positive", "purpose": "用已知高导样品验证测试链路"}
+      ],
+      "steps": [
+        {"name": "涂膜", "equipment_id": "spin_coater", "duration_h": 2, "cost": 200, "parameters": {"spin_speed": 3000}},
+        {"name": "退火", "equipment_id": "tube_furnace", "duration_h": 4, "cost": 400, "parameters": {"temperature": 120}},
+        {"name": "电学测试", "equipment_id": "probe_station", "duration_h": 2, "cost": 300, "parameters": {}}
+      ],
+      "parameters": [
+        {"name": "temperature", "value": 120, "unit": "C", "source": "设备手册"},
+        {"name": "spin_speed", "value": 3000, "unit": "rpm", "source": "预实验"},
+        {"name": "n", "value": 15, "unit": "samples", "source": "统计功效计算"}
+      ],
+      "risks": [
+        {"failure_mode": "退火炉未到货", "criterion": "采购交期超过排期起点", "action": "改用外协炉", "downgrade_path": "外协退火", "alternative": "箱式炉替代", "escalation": "通知PI调整排期"},
+        {"failure_mode": "无信号", "criterion": "阳性对照无信号", "action": "检查试剂与仪器", "downgrade_path": "重做对照"}
+      ],
+      "samples": {"source": "自建批次", "count": 15, "storage": "干燥避光"},
+      "ethics": {"status": "not_applicable"},
+      "confirmations": {"safety": {"status": "needs_confirmation"}}
+    },
+    {
+      "id": "v2-full",
+      "version": "v2",
+      "hypothesis": "Optimizing annealing temperature and spin speed jointly maximizes conductivity within resource limits.",
+      "variables": [
+        {"name": "temperature", "kind": "independent", "operational_definition": "管式炉退火温度", "measurement": "热电偶", "unit": "C"},
+        {"name": "spin_speed", "kind": "independent", "operational_definition": "匀胶机转速", "measurement": "转速表", "unit": "rpm"},
+        {"name": "conductivity", "kind": "dependent", "operational_definition": "电导率", "measurement": "四探针", "unit": "S/cm"}
+      ],
+      "controls": [
+        {"type": "blank", "purpose": "排除基线"},
+        {"type": "positive", "purpose": "验证测试链路"}
+      ],
+      "steps": [
+        {"name": "涂膜", "equipment_id": "spin_coater", "duration_h": 2, "cost": 200, "parameters": {"spin_speed": 4000}},
+        {"name": "退火", "equipment_id": "tube_furnace", "duration_h": 4, "cost": 400, "parameters": {"temperature": 150}},
+        {"name": "形貌表征", "equipment_id": "sem", "duration_h": 3, "cost": 600, "parameters": {}},
+        {"name": "结构表征", "equipment_id": "xrd", "duration_h": 3, "cost": 500, "parameters": {}},
+        {"name": "电学测试", "equipment_id": "probe_station", "duration_h": 2, "cost": 300, "parameters": {}}
+      ],
+      "parameters": [
+        {"name": "temperature", "value": 150, "unit": "C", "source": "预实验"},
+        {"name": "spin_speed", "value": 4000, "unit": "rpm", "source": "设备手册"},
+        {"name": "n", "value": 18, "unit": "samples", "source": "统计功效计算"}
+      ],
+      "risks": [
+        {"failure_mode": "材料批次差异", "criterion": "批间电导率CV>15%", "action": "增加重复", "downgrade_path": "合并批次分析", "alternative": "换供应商", "escalation": "转材料专家"}
+      ],
+      "samples": {"source": "自建批次", "count": 18, "storage": "干燥避光"},
+      "ethics": {"status": "not_applicable"}
+    },
+    {
+      "id": "v3-aggressive",
+      "version": "v3",
+      "hypothesis": "Higher temperature (170 C) further increases conductivity.",
+      "variables": [{"name": "temperature", "kind": "independent", "operational_definition": "退火温度"}],
+      "controls": [{"type": "blank"}],
+      "steps": [
+        {"name": "涂膜", "equipment_id": "spin_coater", "duration_h": 2, "cost": 200, "parameters": {}},
+        {"name": "退火", "equipment_id": "", "duration_h": 6, "cost": 5000, "parameters": {"temperature": 170}}
+      ],
+      "parameters": [
+        {"name": "temperature", "value": 170, "unit": "C", "source": ""},
+        {"name": "n", "value": 4, "unit": "samples", "source": ""}
+      ],
+      "risks": [{"failure_mode": "样本不足"}],
+      "samples": {},
+      "ethics": {"status": "needs_confirmation", "approval_level": "", "required_materials": "", "lead_time": ""}
+    }
+  ],
+  "sources": [
+    {"id": "E1", "locator": "设备手册 §4.2", "quote": "退火温度允许范围 80-150 C"},
+    {"id": "E2", "locator": "采购记录 2026-11", "quote": "管式炉交期约 6 周"}
+  ],
+  "output_contract": {
+    "fields": ["case_id", "status", "review", "verdict", "conditions", "blockers", "evidence", "uncertainty", "total_cost", "feasibility"]
+  },
+  "notes": "示例中的数字均为接口演示，不代表真实厂商报价或已批准的实验方案。"
+}

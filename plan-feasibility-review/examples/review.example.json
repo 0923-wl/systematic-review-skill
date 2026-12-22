@@ -1,0 +1,29 @@
+{
+  "_note": "示意输出（示例，非官方案例答案）。真实输出由脚本在 /app/output 生成。",
+  "case_id": "example-feasibility-001",
+  "verdict": {
+    "plan_id": "v2-full",
+    "decision": "conditional",
+    "rationale": "无明确不满足项，但有 2 项缺失或待确认；只有满足所列条件后才可推进。",
+    "conditions": [
+      "需采购/待确认货期：tube_furnace(需采购)",
+      "未闭合确认项：safety、equipment_availability、expert_review"
+    ],
+    "blockers": []
+  },
+  "checklist_counts": {
+    "satisfied": 14, "not_satisfied": 0, "not_stated": 1,
+    "needs_confirmation": 2, "not_applicable": 0
+  },
+  "sample_checklist_item": {
+    "id": "E2",
+    "category": "设备材料",
+    "item": "所需设备材料在现有条件下具备或可外协",
+    "criterion_source": "资源与条件核验（四态：已具备/可外协/需采购/不具备）",
+    "verdict": "needs_confirmation",
+    "locator": "review.resource_reconciliation[]",
+    "reason": "需采购/待确认货期：tube_furnace(需采购)",
+    "impact": "不具备会直接阻塞开工；需采购须核对货期是否赶得上排期",
+    "action": "对需采购项给出货期与替代；对不具备项给出外协路径或改设计"
+  }
+}
