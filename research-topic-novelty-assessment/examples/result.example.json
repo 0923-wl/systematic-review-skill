@@ -1,0 +1,88 @@
+{
+  "_note": "示意输出（EXAMPLE ONLY），仅用于说明接口与字段语义，不代表任何正式案例结果",
+  "case_id": "example-topic-001",
+  "status": "partial",
+  "valid": true,
+  "result": {
+    "problem_definition": {
+      "testable_statement": "在 1200 条带标签临床记录上，以未适配流程为基线，噪声鲁棒域适配能否使准确率提升至少 5%？",
+      "research_object": "scarce-label clinical data",
+      "key_variables": "adaptation budget and label noise",
+      "comparison_baseline": "the unadapted pipeline",
+      "expected_conclusion": "higher accuracy",
+      "falsifiable_condition": "gain below 5% on the provided benchmark",
+      "locator": {"file": "case.json", "field": "proposal", "kind": "E1"},
+      "evidence_class": "E1_source_fact",
+      "evidence_strength": "weak",
+      "status": "E3_agent_must_refine_to_testable_form"
+    },
+    "prior_work_comparison": {
+      "search_scope": "provided corpus only",
+      "search_query": "domain adaptation AND clinical screening AND label noise",
+      "inclusion_criteria": "empirical studies reporting method and evaluation",
+      "exclusion_criteria": "editorials without method or data",
+      "source_count": 2,
+      "comparison_matrix": [
+        {
+          "source_id": "S01", "file": "paper_a.txt", "year": "2023",
+          "fields": {"task": "clinical screening", "method": "feature alignment",
+                     "data": "900 records", "evaluation": "accuracy and F1",
+                     "conclusion": "improved over baseline", "limitation": "not_stated_in_materials"},
+          "locator": {"file": "paper_a.txt", "line": 1, "kind": "E1"},
+          "inclusion_decision": "included_provisionally", "inclusion_reason": "符合纳入规则",
+          "comparability": "partial", "not_comparable_reason": "缺少局限维度"
+        }
+      ],
+      "nearest_prior_work": [{"source_id": "S01", "file": "paper_a.txt", "overlap_score": 8,
+                              "locator": {"file": "paper_a.txt", "line": 1}}],
+      "not_directly_comparable": []
+    },
+    "novelty_assessment": {
+      "claims": [
+        {
+          "id": "N01", "claim": "Method innovation: noise-robust domain adaptation for clinical screening",
+          "novelty_type": "method", "coverage_status": "possibly_covered_by_provided_material",
+          "covered_by": [{"source_id": "S01", "file": "paper_a.txt",
+                          "locator": {"file": "paper_a.txt", "line": 1}}],
+          "support_evidence": [], "refuting_evidence": [],
+          "locator": {"file": "case.json", "field": "novelty_claims"},
+          "scope_qualifier": "结论仅限所提供的材料范围；不得据此推断全局首创性",
+          "evidence_strength": "weak", "status": "E3_agent_must_adjudicate"
+        }
+      ]
+    },
+    "feasibility_assessment": {
+      "conditional_verdict": "provisional_conditional_continue",
+      "conditions": ["核对五类前提来源", "裁决冲突证据"],
+      "failure_risks": ["前提未证实即推进会导致可行性结论失真"],
+      "premises": [
+        {"dimension": "data", "status": "stated_with_source", "evidence": [{"source_id": "CASE", "quote": "1200 labelled records"}], "locator": {"file": "case.json", "field": "constraints"}},
+        {"dimension": "compute", "status": "stated_with_source", "evidence": [{"source_id": "CASE", "quote": "1 GPU, 24 GPU hours"}], "locator": {"file": "case.json", "field": "constraints"}},
+        {"dimension": "experimental_conditions", "status": "not_stated_in_materials", "evidence": [], "locator": {"file": "case.json", "field": "dimension absent"}, "failure_risk": "平台与权限未说明"},
+        {"dimension": "time_window", "status": "stated_with_source", "evidence": [{"source_id": "CASE", "quote": "8 weeks"}], "locator": {"file": "case.json", "field": "constraints"}},
+        {"dimension": "personnel", "status": "stated_with_source", "evidence": [{"source_id": "CASE", "quote": "2 researchers"}], "locator": {"file": "case.json", "field": "constraints"}}
+      ]
+    }
+  },
+  "five_deliverables": "<same object as result>",
+  "interpretation": "<same object as result>",
+  "six_contents": {
+    "problem_decomposition": {"testable_statement": "见 result.problem_definition"},
+    "search_coverage": {"source_count": 2},
+    "evidence_linking": {"comparison_matrix_rows": 1},
+    "conflicting_evidence": {"items": [], "resolution_status": "not_yet_resolved_by_agent"},
+    "synthesized_conclusion": {"statement": "待 Agent 依据真实材料形成有范围结论"},
+    "research_gaps": {"items": [], "scope_boundary": "仅限本语料范围"}
+  },
+  "evidence": [{"source": "paper_a.txt", "locator": {"file": "paper_a.txt", "line": 1}, "claim": "逐字来源", "kind": "E1_source_fact"}],
+  "conflicting_evidence": [],
+  "uncertainty": {
+    "assumptions": ["事实层只做逐字抽取与词项重叠计算"],
+    "needs_confirmation": ["纳排规则逐条核对", "冲突证据取舍"],
+    "conflicts": [],
+    "scope_boundary": "仅覆盖示意语料"
+  },
+  "changes": [],
+  "capability_trace": {"materials_parsed": 2, "no_fabricated_scores": true},
+  "routing": {"status": "partial", "reason": "示意输出"}
+}

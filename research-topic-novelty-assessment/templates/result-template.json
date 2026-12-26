@@ -1,0 +1,82 @@
+{
+  "case_id": "<from case.json>",
+  "status": "partial",
+  "valid": true,
+  "result": {
+    "problem_definition": {
+      "testable_statement": "<可检验问题陈述，含范围限定>",
+      "research_object": "<研究对象>",
+      "key_variables": "<关键变量>",
+      "comparison_baseline": "<比较基线>",
+      "expected_conclusion": "<预期结论>",
+      "falsifiable_condition": "<可证伪条件>",
+      "locator": {"file": "case.json", "field": "<field>"},
+      "evidence_class": "E1_source_fact",
+      "evidence_strength": "weak",
+      "status": "E3_agent_must_refine_to_testable_form"
+    },
+    "prior_work_comparison": {
+      "search_scope": "<检索范围>",
+      "search_query": "<检索式>",
+      "inclusion_criteria": "<纳入标准>",
+      "exclusion_criteria": "<排除标准>",
+      "source_count": 0,
+      "comparison_matrix": [],
+      "nearest_prior_work": [],
+      "not_directly_comparable": []
+    },
+    "novelty_assessment": {
+      "claims": [
+        {
+          "id": "N01",
+          "claim": "<创新声明>",
+          "novelty_type": "method | data | application_transfer | conclusion_revision",
+          "coverage_status": "covered_by_provided_material | possibly_covered_by_provided_material | not_covered_in_provided_corpus_only",
+          "covered_by": [],
+          "support_evidence": [],
+          "refuting_evidence": [],
+          "locator": {"file": "case.json", "field": "novelty_claims"},
+          "scope_qualifier": "<仅限所提供材料范围>",
+          "evidence_strength": "weak"
+        }
+      ]
+    },
+    "feasibility_assessment": {
+      "conditional_verdict": "<带条件的结论>",
+      "conditions": [],
+      "failure_risks": [],
+      "premises": [
+        {"dimension": "data", "status": "stated_with_source | assumption_only | not_stated_in_materials | conflicting", "evidence": [], "locator": {}, "failure_risk": ""},
+        {"dimension": "compute", "status": "", "evidence": [], "locator": {}, "failure_risk": ""},
+        {"dimension": "experimental_conditions", "status": "", "evidence": [], "locator": {}, "failure_risk": ""},
+        {"dimension": "time_window", "status": "", "evidence": [], "locator": {}, "failure_risk": ""},
+        {"dimension": "personnel", "status": "", "evidence": [], "locator": {}, "failure_risk": ""}
+      ]
+    }
+  },
+  "five_deliverables": "<same object as result>",
+  "interpretation": "<same object as result>",
+  "six_contents": {
+    "problem_decomposition": {},
+    "search_coverage": {},
+    "evidence_linking": {},
+    "conflicting_evidence": {"items": [], "resolution_status": "not_yet_resolved_by_agent"},
+    "synthesized_conclusion": {},
+    "research_gaps": {}
+  },
+  "evidence_matrix": [],
+  "evidence": [],
+  "sources": [],
+  "conflicting_evidence": [],
+  "uncertainty": {
+    "unresolved": [],
+    "assumptions": [],
+    "needs_confirmation": [],
+    "conflicts": [],
+    "scope_boundary": "本结果仅覆盖 /input 内真实提供的材料与检索范围"
+  },
+  "changes": [],
+  "data_quality": {},
+  "capability_trace": {},
+  "routing": {"status": "partial", "reason": "", "output_contract_fields": []}
+}

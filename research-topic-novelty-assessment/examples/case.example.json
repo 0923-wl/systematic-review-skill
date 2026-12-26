@@ -1,0 +1,15 @@
+{
+  "case_id": "example-topic-001",
+  "note": "示意输入，仅演示接口与字段语义，非正式测试案例",
+  "proposal": "We consider adapting a low-cost diagnostic pipeline to scarce-label clinical data. Variables are adaptation budget and label noise; the baseline is the unadapted pipeline; we expect higher accuracy, falsifiable if the gain is below 5% on the provided benchmark. Available: 1200 labelled records, 1 GPU for 24 hours, 8 weeks, two researchers.",
+  "novelty_claims": ["Method innovation: noise-robust domain adaptation for clinical screening"],
+  "search_query": "domain adaptation AND clinical screening AND label noise",
+  "search_scope": "provided corpus only",
+  "inclusion_criteria": "empirical studies reporting method and evaluation",
+  "exclusion_criteria": "editorials without method or data",
+  "constraints": "1 GPU, 24 GPU hours, 8 weeks, 2 researchers, 1200 labelled records",
+  "keywords": ["domain adaptation", "clinical screening", "label noise"],
+  "output_contract": {
+    "fields": ["case_id", "status", "result", "evidence", "uncertainty"]
+  }
+}
