@@ -225,5 +225,21 @@ class InterpretationTests(unittest.TestCase):
         self.assertIn("segment_followup_experiments", checks)
 
 
+    def test_11_early_skeleton_passes_audit_with_honest_weak_causes(self):
+        p = self.run_facts()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        a = self.run_audit()
+        self.assertEqual(a.returncode, 0, a.stdout + a.stderr)
+        r = json.load(open(os.path.join(self.output, "result.json"), encoding="utf-8"))
+        self.assertEqual(r["status"], "partial")
+        self.assertTrue(r["result"]["possible_causes"])
+        self.assertTrue(r["result"]["verification_steps"])
+        self.assertTrue(r["result"]["followup_experiments"])
+        for cause in r["result"]["possible_causes"]:
+            self.assertEqual(cause["evidence_strength"], "weak")
+            self.assertEqual(cause["status"], "candidate_needs_material_check")
+            self.assertTrue(cause["refuting_evidence"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

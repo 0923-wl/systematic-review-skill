@@ -7,8 +7,8 @@
 ## 快速开始
 
 1. 平台将本目录安装为 Skill（`/skills/weekly-skill`）。
-2. 第 1 步：`python3 /skills/weekly-skill/scripts/interp_facts.py --case /input/case.json --input-dir /input --work /app/work --output /app/output`（先落盘 `facts.json` 与保底 `result.json`）。
-3. 第 2 步：按 `facts.json.materials_to_read_by_agent` 与 `SKILL.md` 亲自读真实材料，把五段中的 `pending` 字段替换为有 E1/E2/E3 证据支撑的结论。
+2. 第 1 步：`python3 /skills/weekly-skill/scripts/interp_facts.py --case /input/case.json --input-dir /input --work /app/work --output /app/output`（先落盘 `facts.json` 与五段齐全、原因诚实标为 weak 的保底 `result.json`）。
+3. 第 2 步：按 `facts.json.materials_to_read_by_agent` 与 `SKILL.md` 亲自读真实材料，把骨架中 `weak` 的待检原因按材料证据升级为 moderate/strong、补上真实 locator，或依据反证排除。
 4. 第 3 步：`python3 /skills/weekly-skill/scripts/interp_validate.py audit ...` 与 `verify-output ...`，按 `issues` 最多修订 3 轮，直到 `output-check.json.ok=true`。
 
 ## 文件结构

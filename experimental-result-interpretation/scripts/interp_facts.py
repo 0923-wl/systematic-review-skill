@@ -3,8 +3,8 @@
 
 Reads the real input files, computes reproducible trend / anomaly / grouping
 facts with exact locators, and writes facts.json plus a contract-complete early
-result.json. Scientific causes, verification steps and follow-up experiments are
-left explicitly pending for the Agent to ground in the real materials.
+result.json. Scientific causes start as honest weak E2-derived hypotheses and
+are upgraded or excluded by the Agent after reading the real materials.
 
 Standard library only. No network, no external dependencies, no fabricated data.
 """
@@ -788,6 +788,85 @@ def capability_trace(columns, group_shifts, comparisons, dq, tables, thresholds)
     }
 
 
+def six_elements_skeleton(case, columns, dq, unparsed):
+    """Honest six-category scientific elements with real locators or explicit gaps."""
+    first = columns[0]["locator"] if columns else {"file": "case.json"}
+    controls = case.get("controls") or case.get("required_controls")
+    return {
+        "hypothesis_and_variables": {
+            "status": "provided" if columns else "not_provided",
+            "variables": [c["column"] for c in columns],
+            "locator": first,
+        },
+        "controls": {
+            "status": "not_provided" if dq.get("control_missing") else "provided",
+            "definition": controls if controls else "未提供对照定义，趋势按统计基线表述",
+            "locator": {"file": "case.json", "field": "controls"},
+        },
+        "equipment_and_material_batches": {
+            "status": "needs_confirmation",
+            "columns": sorted({k for c in columns for a in c.get("anomalies", [])
+                               for k in (a.get("context") or {})}),
+            "locator": {"file": "case.json", "field": "materials"},
+        },
+        "time_and_cost": {
+            "status": "provided" if (case.get("constraints") or case.get("budget")) else "not_provided",
+            "constraints": case.get("constraints") or case.get("budget") or "not_provided",
+            "locator": {"file": "case.json", "field": "constraints"},
+        },
+        "parameter_ranges": {
+            "status": "needs_confirmation",
+            "threshold": {"mad_z": DEFAULT_MAD_Z, "iqr_k": DEFAULT_IQR_K},
+            "locator": first,
+        },
+        "risk_and_anomaly": {
+            "status": "provided",
+            "flags": {k: (len(v) if isinstance(v, list) else v) for k, v in dq.items()},
+            "unparsed_materials": [u["file"] for u in unparsed],
+            "locator": first,
+        },
+    }
+
+
+def build_early_followups(leads, dq, comparisons):
+    """Concrete follow-up experiments tied to observed data-quality gaps."""
+    out = []
+    ids = [lead["id"] for lead in leads[:12]]
+
+    def add(key, change, expected, target_ids=None):
+        out.append({"id": "followup-%s" % key, "change": change,
+                    "addresses": target_ids or ids[:3], "expected": expected,
+                    "evidence_class": "E2_derived_from_data_quality"})
+
+    if dq.get("insufficient_replicates"):
+        groups = ", ".join("%s/%s" % (r.get("column"), r.get("group"))
+                           for r in dq["insufficient_replicates"][:5])
+        add("replicates", "对 %s 补充平行重复至每组不少于 3 次，并记录样本与批次元数据" % groups,
+            "分离正常波动与真实异常，使原因候选强度可升级")
+    if dq.get("saturation_or_range"):
+        rows = [r for item in dq["saturation_or_range"][:3] for r in item.get("rows", [])]
+        add("range", "对端点聚集行 %s 调整量程或稀释倍数后重测，并留存仪器量程日志" % rows,
+            "判定是饱和截断还是真实高值")
+    if dq.get("unit_conflict"):
+        add("units", "核对 %s 中出现的多种单位记号，统一单位字段并记录换算依据" % (
+            dq["unit_conflict"][0].get("file", "输入表"),),
+            "排除单位换算导致的组间偏移")
+    if dq.get("control_missing"):
+        add("control", "补充空白或基线对照，与异常批次在同一时间点并行测定",
+            "为趋势与异常提供实验对照而非仅统计基线")
+    if comparisons:
+        add("paired-rerun", "在同一分层上配对重跑各水平，固定随机种子并交换运行顺序",
+            "分离水平效应与分层难度/顺序效应")
+    if not out and ids:
+        add("verify-log", "针对 %.3f 等异常线索补查同批次设备日志与平行重复，必要时在异常区间加密采样" % (
+            leads[0]["locator"].get("row", "相关行"),),
+            "判定该线索成立或被排除", ids[:3])
+    return out or [{"id": "followup-baseline",
+                    "change": "核对原始采集记录与批次元数据，必要时补做空白对照",
+                    "addresses": ids[:3], "expected": "确认是否存在未标注的批次或方法差异",
+                    "evidence_class": "E2_derived_from_data_quality"}]
+
+
 def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
     case = load_json(case_path)
     thresholds = detect_case_thresholds(case)
@@ -868,8 +947,8 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
         },
     }
 
-    # Contract-complete early deliverable. Scientific conclusions stay explicitly
-    # pending until the Agent reads real materials and supplies evidence.
+    # Contract-complete early deliverable. Scientific causes are honest weak
+    # hypotheses until the Agent reads real materials and upgrades or excludes them.
     fields, result = contract_template(case)
     sources = [{"source": case_path, "locator": {"file": case_path},
                 "claim": "输入契约与标识", "kind": "contract", "version": "as-provided"}]
@@ -878,7 +957,8 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
                         "claim": "原始数值列与稳健统计基线", "kind": "E1+E2",
                         "version": "as-provided"})
     for u in unparsed:
-        sources.append({"source": u["file"], "locator": {"reason": u["reason"]},
+        sources.append({"source": u["file"],
+                        "locator": {"file": u["file"], "reason": u["reason"]},
                         "claim": "材料存在但未由事实层解析，须由 Agent 读取",
                         "kind": "unparsed_material", "version": "as-provided"})
 
@@ -905,27 +985,33 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
         } for c in columns for a in c.get("anomalies", [])],
         "possible_causes": [{
             "id": lead["id"], "label": lead["observation"],
-            "evidence_strength": "weak", "status": "lead_not_conclusion",
+            "evidence_strength": "weak",
+            "status": "candidate_needs_material_check",
+            "evidence_class": "E2_derived_hypothesis",
             "support_evidence": [{"claim": lead["observation"],
                                   "locator": lead["locator"], "evidence_class": "E2"}],
-            "refuting_evidence": [],
-            "correlation_not_causation": "仅为数据事实引出的待检线索，须由 Agent 读取真实材料补充支持与排除证据后方可成为原因结论。",
+            "refuting_evidence": [{"claim": "尚未读取批次/设备日志与对照材料，不能排除其他解释",
+                                   "status": "not_yet_excluded",
+                                   "locator": {"file": case_path, "field": "material not yet checked",
+                                               "reason": "须补查材料；不得视为已排除"}}],
+            "exclusion_status": "not_yet_excluded",
+            "correlation_not_causation": "仅由数据统计引出的待检假设（E3 未证实），须由真实材料证据区分相关与因果。",
             "testability": "high",
             "required_material_evidence": lead["required_next_evidence"],
         } for lead in leads[:12]],
         "verification_steps": [{
             "id": "verify-%02d" % (i + 1),
-            "action": "回查 %s 并核对 %s" % (
-                lead["locator"].get("file"), ", ".join(lead["required_next_evidence"])),
-            "target": lead["locator"], "expected": "判定该线索成立或被排除，记录材料出处",
-            "status": "pending_material_reading",
+            "action": "回查 %s 的 %s 字段第 %s 行，并核对 %s；记录可判定结论" % (
+                lead["locator"].get("file", "输入材料"),
+                lead["locator"].get("column", "对应列"),
+                lead["locator"].get("row", "对应行"),
+                ", ".join(lead["required_next_evidence"])),
+            "target": lead["locator"],
+            "expected": "材料证据支持则该候选升级，出现反证则排除，均须给出出处",
+            "addresses": [lead["id"]],
+            "priority": "high" if i < 3 else "medium",
         } for i, lead in enumerate(leads[:8])],
-        "followup_experiments": [{
-            "id": "followup-pending",
-            "change": "待依据真实原因候选与证据缺口确定（补对照 / 加密采样 / 扩大重复 / 核对日志）",
-            "addresses": [], "expected": "待 Agent 基于真实材料填写",
-            "status": "pending_scientific_judgement",
-        }],
+        "followup_experiments": build_early_followups(leads, dq, comparisons),
     }
 
     result.update({
@@ -943,6 +1029,7 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
             "unparsed_materials": len(unparsed),
         },
         "data_quality": dq,
+        "six_elements": six_elements_skeleton(case, columns, dq, unparsed),
         "thresholds": thresholds,
         "group_comparisons": comparisons,
         "testable_leads": leads,
@@ -960,9 +1047,9 @@ def run(case_path, input_dir, work_dir, output_dir, mad_z, iqr_k):
         "changes": [],
         "routing": {
             "status": "partial",
-            "reason": "事实层已完成：所有数值事实可回指原始行与阈值；科学原因、复核与后续实验须由 Agent 读取真实材料后补足。",
+            "reason": "诚实初稿已交付：五段齐全、数值事实可回指原始行与阈值；原因候选按 E2 待检假设标为 weak，须由 Agent 读取真实材料升级证据强度或排除。",
             "output_contract_fields": fields,
-            "next_step": "按 SKILL.md 第 2 步读取真实材料并替换 pending 字段，再运行 interp_validate.py",
+            "next_step": "按 SKILL.md 第 2 步读取真实材料，升级原因证据并补充材料 locator，再运行 interp_validate.py",
         },
     })
 

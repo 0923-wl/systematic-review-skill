@@ -1,0 +1,46 @@
+{
+  "_notice": "模型补丁模板：字段白名单是 interp_audit.py refine 的唯一事实源。示例值仅为演示，规则本身领域无关，不是任何官方案例答案。",
+  "schema_version": "1.0",
+  "max_bytes": 2048,
+  "top_fields": [
+    "status_request",
+    "trend",
+    "anomaly_points",
+    "possible_causes",
+    "verification_steps",
+    "followup_experiments",
+    "six_elements",
+    "changes_note"
+  ],
+  "status_request_enum": ["complete"],
+  "evidence_strength_enum": ["strong", "moderate", "weak"],
+  "basis_enum": ["E1", "E2", "E3", "E4"],
+  "segment_fields": {
+    "trend": ["id", "claim", "interpretation", "evidence.caveat", "paired_contrast.relevance"],
+    "anomaly_points": ["id", "interpretation", "evidence.caveat"],
+    "possible_causes": ["id", "correlation_not_causation", "evidence_strength", "refuting_evidence", "support_evidence_relevance", "evidence.caveat"],
+    "verification_steps": ["id", "checks", "evidence.caveat"],
+    "followup_experiments": ["id", "change", "expected", "addresses", "evidence.caveat"]
+  },
+  "six_element_fields": ["status", "declared", "content", "note", "evidence"],
+  "checks_fields": ["action", "expected"],
+  "example": {
+    "status_request": "complete",
+    "trend": [{"id": "trend-value", "claim": "示例趋势结论，必须是真实区间与基线的叙述"}],
+    "anomaly_points": [{"id": "anom-value-9", "interpretation": "示例：该行偏离基线，批次归属待材料确认"}],
+    "possible_causes": [{
+      "id": "group-B1",
+      "correlation_not_causation": "示例：分组相关不等于分组原因，需交叉重跑排除混杂",
+      "evidence_strength": "moderate",
+      "refuting_evidence": [{"claim": "示例：尚未核对设备批号", "status": "not_yet_excluded"}],
+      "evidence": {"caveat": {"confounder": "示例混杂项", "discriminating_test": "示例判别实验"}}
+    }],
+    "verification_steps": [{"id": "verify-group-B1", "checks": {"0": {"expected": "示例：复算数值与原始单元格一致"}}}],
+    "followup_experiments": [{"id": "follow-cross-batch", "change": "示例：交叉批次重跑", "expected": "示例：分离批次效应"}],
+    "six_elements": {
+      "controls": {"status": "confirmed", "declared": "示例：空白对照", "note": "示例：已按真实材料确认", "evidence": {"locator": {"file": "/input/case.json", "field": "controls"}, "basis": "E1"}},
+      "time_and_cost": {"status": "confirmed", "declared": "示例：单次运行", "evidence": {"locator": {"file": "/input/case.json", "field": "constraints"}, "basis": "E1"}}
+    },
+    "changes_note": "示例说明：只改语义，不新增数值"
+  }
+}

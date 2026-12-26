@@ -9,7 +9,7 @@ description: "Interpret real experimental readings into five checkable conclusio
 **结果趋势 → 异常点 → 可能原因 → 复核步骤 → 后续实验建议**。
 
 本 Skill 的分工原则：**机器算事实，人（Agent）做判断**。
-确定性脚本只负责把原始单元格变成可复算的 E1/E2 事实与待检线索；原因、复核与后续实验必须由 Agent 亲自读真实材料后依据证据形成。不得把统计脚本生成的 `testable_leads` 当成已证实机理。
+确定性脚本先把原始单元格变成可复算的 E1/E2 事实，并落盘一份**五段齐全、诚实标为 weak 的初稿骨架**（`status=partial`）；Agent 亲自读真实材料后，把统计引出的待检假设升级为有材料证据的原因结论，或依据反证排除。不得把统计脚本生成的 `testable_leads` 当成已证实机理。
 
 ## 输入、预算与交付
 
@@ -37,7 +37,7 @@ python3 /skills/weekly-skill/scripts/interp_facts.py \
 - `anomaly_facts`：稳健双阈值（1.4826×MAD 的 z ≥ 3.5 且/或 IQR×1.5）命中的**精确行号**、偏离幅度与所在 batch/channel/well/sample 上下文；
 - `group_shifts`：按分组维度的中位数偏移；`paired_comparisons`：两分组维度逐层配对差、方向一致率与偏离层；
 - `data_quality`：缺失、单位冲突、重复不足、对照缺失、端点饱和、冲突六类标志；
-- `testable_leads`：由上述事实引出的待检线索（**明确标为 `lead_not_conclusion`**），附须补查的材料类型；
+- `testable_leads`：由上述事实引出的待检线索，附须补查的材料类型；初稿 `result.json` 已据此形成完整五段骨架，其中原因候选标为 `weak` / `candidate_needs_material_check`，复核与后续实验均针对真实缺口可执行；
 - `capability_trace`：本案例实际触发的能力计数与阈值来源（真实运行证据，不是自述分数）。
 
 案例给定阈值优先于默认规则；单位、方法与阈值歧义一律保留。运行完立即核对 `facts.json.input_summary.unparsed_materials`——那里列出脚本未能解析、必须由你亲自读取的材料。
@@ -55,11 +55,11 @@ python3 /skills/weekly-skill/scripts/interp_facts.py \
 | 计算实验对照表 | 按“分层 × 方法/估计器”配对比较，报告方向一致率与偏离层，不把相关写成因果 |
 | 设备与批次日志 | 核对时间点、仪器、通道、校准与异常记录，用来支持或排除原因线索 |
 
-把 E1（原始出处）、E2（事实层计算）、E3（材料支撑的待验证原因假设）、E4（待确认项）分开标注。**对每个 `testable_leads` 线索，至少找一条支持或排除它的材料证据**；找不到就降级或写入不确定性，不得凭常识补造机理、湿实验读数或重复数。
+把 E1（原始出处）、E2（事实层计算）、E3（材料支撑的待验证原因假设）、E4（待确认项）分开标注。**优先处理初稿中的 weak 原因候选：对每个 `testable_leads` 至少找一条支持或排除它的材料证据**，据此把有材料支撑的候选升级到 moderate/strong、补上真实 locator，把被反证排除的候选删除或降级并写明理由；找不到证据就保持 weak 并写入不确定性，不得凭常识补造机理、湿实验读数或重复数。
 
 ### 第 3 步：写回五段结论并审计
 
-只修改 `/app/output/result.json`（同步 `result`、`interpretation`、`five_segments` 三处同源字段）与 `/app/work/analysis.json`，然后运行：
+只修改 `/app/output/result.json`（同步 `result`、`interpretation`、`five_segments` 三处同源字段）与 `/app/work/analysis.json`。哪怕预算紧张、来不及读完全部材料，初稿骨架本身也是合法可交付的 `partial` 结果；任何修订都要保持五段齐全、不引入 `pending` 占位。然后运行：
 
 ```bash
 python3 /skills/weekly-skill/scripts/interp_validate.py audit \
