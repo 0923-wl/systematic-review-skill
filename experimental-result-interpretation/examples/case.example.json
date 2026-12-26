@@ -1,7 +1,7 @@
 {
-  "_notice": "接口演示用的最小样例；字段与数值均为虚构示例，不是官方案例，也不是任何题目的答案。",
+  "_notice": "接口演示用的最小样例；数字与字段均为虚构示例，不是官方案例，也不是任何题目的答案。",
   "case_id": "example-interpretation-001",
-  "goal": "判断某组读数的走势，并定位偏离的批次或通道",
+  "goal": "判断某分光光度读数的走势，并定位偏离的孔位与批次",
   "controls": {"type": "blank", "purpose": "排除基线漂移"},
   "constraints": {"time_window": "single run", "budget": "not_provided"},
   "output_contract": {"fields": ["case_id", "status", "result", "evidence", "uncertainty"]},
