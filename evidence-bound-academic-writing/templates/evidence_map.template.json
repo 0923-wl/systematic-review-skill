@@ -1,0 +1,53 @@
+{
+  "case_id": null,
+  "schema_version": "1.0",
+  "description": "论断-来源-引用映射台账。每条正文事实性论断对应一条 evidence 记录；verification 取 direct/derived/missing/conflict。",
+  "evidence": [
+    {
+      "claim_id": "E001",
+      "section": "结果",
+      "claim_text": "正文中该论断的原句",
+      "source_file": "输入材料相对路径，例如 source.txt 或 paper.pdf",
+      "source_locator": "p.3.L12 / row.7 / P14 / T1.R3 等精确定位",
+      "verbatim_quote": "材料中可逐字匹配的原文片段（至少 6 个字符）",
+      "verification": "direct",
+      "citation_keys": [],
+      "note": "derived 时附计算式；conflict 时列出冲突双方位置"
+    }
+  ],
+  "citations": [
+    {
+      "key": "key1",
+      "authors": "原文给出的作者；未核验写 [UNVERIFIED: authors]",
+      "year": "原文给出的年份；未核验写 [UNVERIFIED: year]",
+      "title": "题名",
+      "journal": "期刊或出处",
+      "volume_issue_pages": "卷(期):页码",
+      "doi": "原文给出的 DOI；未核验写 [UNVERIFIED: doi]",
+      "source_file": "文献条目所在材料",
+      "source_locator": "定位",
+      "supports_claim_ids": ["E001"],
+      "verification": "verified"
+    }
+  ],
+  "change_records": [
+    {
+      "order": 1,
+      "target": "manuscript.md / 章节或字段名",
+      "action": "create | revise | delete | flag",
+      "before": null,
+      "after": "写入内容摘要",
+      "basis": "source_file:source_locator 或任务约束"
+    }
+  ],
+  "uncertainties": [
+    {
+      "id": "U001",
+      "type": "missing | conflict | unverifiable_citation | unreadable_material | runtime_limit",
+      "description": "缺口或冲突的具体说明",
+      "evidence_locators": ["source.txt:L20"],
+      "suggested_human_action": "请作者核对原始记录并补充"
+    }
+  ],
+  "fact_candidates_seed": []
+}

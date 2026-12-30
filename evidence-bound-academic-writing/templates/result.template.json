@@ -1,0 +1,37 @@
+{
+  "case_id": "<逐字复制 /input/case.json 的 case_id>",
+  "<按 /app/work/contract_fields.json 的 required_fields 逐一保留原名并填入真实值>": "<正文类字段填完整稿件文本；路径类字段填相对路径；材料缺失时填 [MISSING_IN_MATERIALS: ...] 并登记 uncertainties>",
+  "status": "completed | partial | failed",
+  "deliverable": {
+    "target_text": "<可编辑稿件/改稿/引用格式结果/结构化写作产物，与 manuscript.md 一致>",
+    "genre": "<体裁>",
+    "audience": "<受众>",
+    "format": "<章节/字数/引用格式/语言要求>",
+    "manuscript_path": "manuscript.md",
+    "docx_path": "manuscript.docx"
+  },
+  "evidence_and_sources": {
+    "evidence_map_path": "evidence_map.json",
+    "source_index": [
+      {"source_file": "输入材料相对路径", "used_for": ["摘要", "结果"], "locators": ["p.1.L5"]}
+    ],
+    "fact_claim_count": 0,
+    "no_outside_facts": true
+  },
+  "version_and_boundaries": {
+    "change_records": [
+      {"order": 1, "target": "manuscript.md / 章节或字段名", "action": "create | revise | delete | flag", "before": null, "after": "写入内容摘要", "basis": "source_file:source_locator 或任务约束"}
+    ],
+    "diff_path": "diff.md",
+    "uncertainties": [
+      {"id": "U001", "type": "missing | conflict | unverifiable_citation | unreadable_material | runtime_limit", "description": "缺口或冲突的具体说明", "evidence_locators": [], "suggested_human_action": "请作者核对原始记录并补充"}
+    ],
+    "limitations": []
+  },
+  "audit_summary": {"fail": 0, "warn": 0, "pass": 0, "rubric_coverage": 0},
+  "reproduction": {
+    "skill": "evidence-bound-academic-writing",
+    "steps": ["pipeline.py", "contract_fields.json", "evidence_map.json", "manuscript.md", "audit.py", "docx_export.py", "preview.py"],
+    "tools_used": []
+  }
+}
