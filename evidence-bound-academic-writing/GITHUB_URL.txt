@@ -1,1 +1,2 @@
-未提供公开链接：当前 GitHub 连接器无仓库创建/写入权限（403），未填写无效链接；如作者随后创建公开仓库，可将本作品上传并把链接补充到第一行。
+https://github.com/0923-wl/systematic-review-skill/tree/main/evidence-bound-academic-writing
+SKILL.md
