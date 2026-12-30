@@ -1,0 +1,15 @@
+{
+  "case_id": "SYNTH-EXAMPLE-000",
+  "task": "【示例占位】审查一份合成占位稿件的论证与章节一致性",
+  "output_contract": {
+    "fields": {
+      "review_report": "逐条问题、位置、严重度和修改建议",
+      "evidence_and_boundaries": "稿件原文、引用/数据/方法证据及待复核项",
+      "result_status": "通过、问题、待复核和未检查项"
+    }
+  },
+  "review_facets": [
+    "【示例占位】要点一：主张与证据是否逐条对齐",
+    "【示例占位】要点二：摘要、引言、结果与结论是否一致"
+  ]
+}
